@@ -81,7 +81,7 @@
 .grammes .champ__saisie {
   width: 74px;
   text-align: right;
-  background: var(--carte-haute);
+  background-color: var(--carte-haute);
   color: var(--blanc);
 }
 

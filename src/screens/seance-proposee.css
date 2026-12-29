@@ -43,7 +43,7 @@
 }
 
 .bloc .champ__saisie {
-  background: var(--carte-haute);
+  background-color: var(--carte-haute);
   border-color: var(--trait-appuye);
 }
 

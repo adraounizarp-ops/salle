@@ -31,8 +31,8 @@ export function aller(vers: string) {
 }
 
 /**
- * Change d'onglet sans empiler : passer d'Accueil à Progrès puis revenir en
- * arrière doit sortir de l'app, pas parcourir les onglets visités.
+ * Change d'onglet sans empiler : passer de Jour à Moi puis revenir en arrière
+ * doit sortir de l'app, pas parcourir les onglets visités.
  */
 export function allerOnglet(vers: string) {
   if (vers === chemin.value) return;
@@ -73,5 +73,7 @@ export function apparier(motif: string, actuel = chemin.value): Record<string, s
 /** L'onglet à allumer dans la barre du bas pour le chemin courant. */
 export function ongletDe(actuel = chemin.value): string {
   const racine = '/' + actuel.split('/')[1];
-  return ['/seances', '/historique', '/progres'].includes(racine) ? racine : '/';
+  if (['/seance', '/seances', '/apres-coup'].includes(racine)) return '/seance';
+  if (['/moi', '/historique', '/progres', '/reglages', '/journal', '/analyses', '/montre', '/profil'].includes(racine)) return '/moi';
+  return ['/manger', '/coach'].includes(racine) ? racine : '/';
 }

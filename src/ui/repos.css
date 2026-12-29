@@ -57,30 +57,11 @@
   transition: stroke-dashoffset 250ms linear;
 }
 
-.repos__arc[data-fini='true'] {
-  stroke: var(--blanc);
-}
-
 .repos__temps {
   position: relative;
   font-size: 3.4rem;
   font-weight: 600;
   letter-spacing: -0.03em;
-}
-
-.repos__temps[data-fini='true'] {
-  color: var(--vert);
-}
-
-.repos__ecart {
-  font-size: var(--t-appui);
-  font-weight: 600;
-}
-
-.repos__ecart-ref {
-  font-family: var(--police);
-  font-weight: 500;
-  color: var(--gris);
 }
 
 .repos__prochaine {
@@ -101,21 +82,7 @@
   margin-top: 6px;
 }
 
-.repos__bouton {
-  min-height: var(--cible);
-  padding-inline: 20px;
-  border-radius: var(--r-s);
-  background: var(--carte);
-  border: 1px solid var(--trait);
-  font-size: var(--t-corps);
-  font-weight: 600;
-}
-
-.repos__bouton--principal {
-  background: var(--carte-haute);
-  border-color: var(--trait-appuye);
-}
-
-.repos__bouton:active {
-  background: var(--trait);
+.repos__titre {
+  font-size: var(--t-appui);
+  color: var(--gris);
 }

@@ -65,6 +65,8 @@ export interface SeanceFaite {
   date: number;
   dureeSec: number;
   note?: string;
+  /** Séance raccourcie ou allégée exprès : elle ne se compare pas à une séance complète. */
+  version?: 'courte' | 'legere';
   exercices: ExerciceFait[];
 }
 
@@ -125,4 +127,11 @@ export interface SeanceEnCours {
   referenceSeance: number;
   /** Repos voulu, par exercice, repris du modèle. */
   reposParExercice: Record<string, number>;
+  version?: 'courte' | 'legere';
+  /** Heure de la dernière série validée : une séance oubliée ouverte ne dure pas la nuit. */
+  derniereSerie?: number;
+  /** Pourquoi cette charge, par exercice. Absent sur une séance entamée avant cette version. */
+  raisons?: Record<string, string>;
+  /** Charge la plus lourde de la dernière fois, par exercice. */
+  chargeAvant?: Record<string, number>;
 }

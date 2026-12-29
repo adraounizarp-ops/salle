@@ -25,10 +25,30 @@ export type NomIcone =
   | 'corbeille'
   | 'recherche'
   | 'appareil'
-  | 'corps';
+  | 'corps'
+  | 'jour'
+  | 'haltere'
+  | 'manger'
+  | 'coach'
+  | 'moi'
+  | 'code-barres'
+  | 'crayon'
+  | 'fleche-bas'
+  | 'montre'
+  | 'partager';
 
 /** Tracés à 24 × 24, trait uniquement, extrémités et jointures arrondies. */
 const TRACES: Record<NomIcone, string> = {
+  jour: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4',
+  haltere: 'M6.5 6v12M3.5 9v6M17.5 6v12M20.5 9v6M6.5 12h11',
+  manger: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7',
+  coach: 'M7.9 20A9 9 0 1 0 4 16.1L2 22z',
+  moi: 'M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  'code-barres': 'M4 6v12M8 6v12M11 6v12M15 6v12M18 6v12M20.5 6v12',
+  crayon: 'M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z',
+  'fleche-bas': 'M12 5v14M19 12l-7 7-7-7',
+  montre: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM12 10v2l1 1M16.1 7.7l-.8-4a2 2 0 0 0-2-1.7h-2.6a2 2 0 0 0-2 1.6l-.8 4.1M7.9 16.4l.8 4a2 2 0 0 0 2 1.6h2.7a2 2 0 0 0 2-1.6l.8-4.1',
+  partager: 'M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
   accueil: 'M3 10.2 12 3l9 7.2V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   seances: 'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',
   plus: 'M12 5v14M5 12h14',

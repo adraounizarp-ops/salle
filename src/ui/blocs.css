@@ -1,0 +1,115 @@
+/* Les briques communes aux écrans : une carte, des lignes, un titre de carte.
+   Un seul rayon, une seule marge intérieure, un seul filet. */
+
+.bloc {
+  padding: 16px;
+  border-radius: var(--r-m);
+  background: var(--carte);
+  border: 1px solid var(--trait);
+}
+
+.bloc--lignes {
+  padding-block: 0;
+}
+
+.bloc__tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.bloc__titre {
+  font-size: var(--t-corps);
+  font-weight: 600;
+}
+
+.gris {
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+.texte {
+  font-size: var(--t-corps);
+  color: var(--gris);
+}
+
+.texte strong {
+  font-weight: 600;
+  color: var(--blanc);
+}
+
+/* Une ligne de liste : ce que c'est à gauche, le chiffre à droite. */
+.ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding-block: 8px;
+  text-align: left;
+}
+
+.ligne + .ligne,
+li + li > .ligne {
+  border-top: 1px solid var(--trait);
+}
+
+.ligne__texte {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.ligne__nom {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.ligne__detail {
+  font-size: var(--t-menu);
+  line-height: 1.35;
+  color: var(--gris);
+}
+
+.ligne__valeur {
+  flex: none;
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ligne__valeur .gris {
+  display: block;
+  font-weight: 400;
+}
+
+.ligne > svg {
+  color: var(--gris-sourd);
+}
+
+button.ligne:active,
+.bloc[type='button']:active {
+  opacity: 0.68;
+}
+
+/* Un lien discret, mais large sous le doigt. */
+.lien {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--cible);
+  font-size: var(--t-corps);
+  font-weight: 500;
+  color: var(--vert);
+}
+
+.erreur {
+  font-size: var(--t-menu);
+  color: var(--corail);
+}
+
+.bouton:disabled {
+  opacity: 0.4;
+}

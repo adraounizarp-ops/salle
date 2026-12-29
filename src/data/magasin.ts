@@ -3,9 +3,11 @@ import * as db from './base';
 import { REGLAGES_PAR_DEFAUT, type BilanImport, type Reglages } from './base';
 import { MODELES_DE_DEPART, historiqueDeDemonstration } from './demarrage';
 import type { Mesure, Modele, SeanceEnCours, SeanceFaite } from './modele';
+import { passages, progresser, type Proposition } from './coach';
+import type { Serie } from './metriques';
 import { prechargerIllustrations } from './precache';
 import { fusionner, lireMaJournee, type Reception } from './sante';
-import { tonnageExerciceFait, tonnageSeance } from './selection';
+import { tonnageExerciceFait } from './selection';
 import { suiviDeDemonstration } from './demo-suivi';
 import { HABITUDES_DE_DEPART, cleJour, type Analyse, type EntreeJournal, type Jour, type Profil, type Repas } from './suivi';
 
@@ -95,32 +97,59 @@ export async function basculerFavorite(id: string): Promise<void> {
 
 // --- Séance en cours ---------------------------------------------------------
 
-/** Déplie un modèle en séance saisissable, avec ses références de tonnage. */
-export function preparer(m: Modele): SeanceEnCours {
-  prechargerIllustrations(m.lignes.map((l) => l.slug));
-  const derniere = [...historique.value].reverse().find((s) => s.modeleId === m.id);
+/** Déplie une proposition du coach en séance saisissable, avec ses références de tonnage. */
+export function preparer(p: Proposition): SeanceEnCours {
+  prechargerIllustrations(p.lignes.map((l) => l.slug));
 
+  // La référence d'un exercice est sa dernière exécution, quelle que soit la séance.
   const referenceExercice: Record<string, number> = {};
-  for (const e of derniere?.exercices ?? []) referenceExercice[e.slug] = tonnageExerciceFait(e);
+  const chargeAvant: Record<string, number> = {};
+  for (const l of p.lignes) {
+    const dernier = passages(historique.value, l.slug).at(-1);
+    if (!dernier) continue;
+    referenceExercice[l.slug] = tonnageExerciceFait({ slug: l.slug, series: dernier.series });
+    chargeAvant[l.slug] = Math.max(...dernier.series.map((s) => s.charge));
+  }
 
   return {
-    modeleId: m.id,
-    nom: m.nom,
+    modeleId: p.modele.id,
+    nom: p.modele.nom,
     debut: Date.now(),
-    exercices: m.lignes.map((l) => ({
-      slug: l.slug,
-      // Préremplies au haut de la fourchette et à la charge du modèle : un tap
-      // sur « Valider » suffit quand la séance se passe comme prévu.
-      series: Array.from({ length: l.series }, () => ({
-        reps: l.reps[1],
-        charge: l.charge,
-        echauffement: false,
-        faite: false,
-      })),
-    })),
+    exercices: p.lignes.map((l) => ({ slug: l.slug, series: seriesVides(l.series, l.vise, l.charge) })),
     referenceExercice,
-    referenceSeance: derniere ? tonnageSeance(derniere) : 0,
-    reposParExercice: Object.fromEntries(m.lignes.map((l) => [l.slug, l.reposSec])),
+    // Une version courte ou légère ne se compare pas à une séance complète.
+    referenceSeance: p.version === 'prevue' ? p.reference : 0,
+    version: p.version === 'prevue' ? undefined : p.version,
+    reposParExercice: Object.fromEntries(p.lignes.map((l) => [l.slug, l.reposSec])),
+    raisons: Object.fromEntries(p.lignes.map((l) => [l.slug, l.raison])),
+    chargeAvant,
+  };
+}
+
+/** Préremplies à la cible : un geste suffit quand la série se passe comme prévu. */
+export const seriesVides = (combien: number, reps: number, charge: number): Serie[] =>
+  Array.from({ length: combien }, () => ({ reps, charge, echauffement: false, faite: false }));
+
+/** Une séance sans modèle : on choisit les exercices en route. */
+export const seanceLibre = (): SeanceEnCours => ({
+  modeleId: null, nom: 'Séance libre', debut: Date.now(), exercices: [], referenceExercice: {}, referenceSeance: 0, reposParExercice: {}, raisons: {}, chargeAvant: {},
+});
+
+/** Ajoute un exercice à la séance en cours, à la charge que le coach propose. */
+export function ajouterExercice(s: SeanceEnCours, slug: string, place = s.exercices.length): SeanceEnCours {
+  // Si l'exercice est dans une de tes séances, on garde sa fourchette et son repos.
+  const connue = modeles.value.flatMap((m) => m.lignes).find((x) => x.slug === slug);
+  const l = progresser(connue ?? { slug, series: 3, reps: [8, 12], charge: 0, reposSec: 120 }, historique.value);
+  const dernier = passages(historique.value, slug).at(-1);
+  const exercices = [...s.exercices];
+  exercices.splice(place, 0, { slug, series: seriesVides(l.series, l.vise, l.charge) });
+  return {
+    ...s,
+    exercices,
+    referenceExercice: { ...s.referenceExercice, ...(dernier ? { [slug]: tonnageExerciceFait({ slug, series: dernier.series }) } : {}) },
+    reposParExercice: { ...s.reposParExercice, [slug]: s.reposParExercice[slug] ?? l.reposSec },
+    raisons: { ...s.raisons, [slug]: l.raison },
+    chargeAvant: { ...s.chargeAvant, ...(l.avant !== null ? { [slug]: l.avant } : {}) },
   };
 }
 
@@ -154,13 +183,18 @@ export async function terminer(note?: string): Promise<SeanceFaite | null> {
   const s = enCours.value;
   if (!s) return null;
 
+  // Reprise le lendemain d'un oubli : la séance s'est arrêtée à sa dernière série.
+  const oubliee = s.derniereSerie && Date.now() - s.derniereSerie > 45 * 60_000;
+  const fin = oubliee ? s.derniereSerie! : Date.now();
+
   const faite: SeanceFaite = {
     id: `s${s.debut}`,
     modeleId: s.modeleId,
     nom: s.nom,
-    date: Date.now(),
-    dureeSec: Math.round((Date.now() - s.debut) / 1000),
+    date: fin,
+    dureeSec: Math.round((fin - s.debut) / 1000),
     note: note?.trim() || undefined,
+    ...(s.version ? { version: s.version } : {}),
     // Les séries jamais validées ne sont pas des séries faites.
     exercices: s.exercices
       .map((e) => ({ ...e, series: e.series.filter((x) => x.faite) }))

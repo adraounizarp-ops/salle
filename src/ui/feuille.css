@@ -103,6 +103,11 @@
   padding-bottom: 0;
 }
 
+/* Le texte ne touche jamais le filet du pied. */
+.feuille__panneau[data-avec-pied='true'] .feuille__corps {
+  padding-bottom: 16px;
+}
+
 /* Le pied ne défile pas. L'action principale reste sous le pouce, que le
    formulaire fasse quatre champs ou dix. */
 .feuille__pied {

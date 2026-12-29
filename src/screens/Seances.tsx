@@ -12,19 +12,20 @@ interface Props {
   onOuvrir: (m: Modele) => void;
   onFavorite: (m: Modele) => void;
   onNouvelle: () => void;
+  onRetour: () => void;
 }
 
 type Filtre = 'toutes' | 'favorites';
 
-export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle }: Props) {
+export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle, onRetour }: Props) {
   const [filtre, setFiltre] = useState<Filtre>('toutes');
 
   const visibles = filtre === 'favorites' ? modeles.filter((m) => m.favorite) : modeles;
 
   return (
     <Ecran
-      titre="Séances"
-      sous={`${modeles.length} modèles`}
+      titre="Mes séances"
+      onRetour={onRetour}
       action={
         <button type="button" class="bouton-rond bouton-rond--vert" onClick={onNouvelle} aria-label="Nouvelle séance">
           <Icone nom="plus" taille={22} />
@@ -56,7 +57,7 @@ export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle 
           <div class="vide">
             <p class="vide__titre">Aucune séance en favorite</p>
             <p class="vide__texte">
-              L'étoile d'une séance la remonte sur l'accueil, à portée de pouce.
+              Touche l'étoile d'une séance : le coach la choisira plus volontiers.
             </p>
           </div>
         ) : (

@@ -37,27 +37,7 @@
 }
 
 .onglet__nom {
-  font-size: 10px;
+  font-size: var(--t-etiquette);
   font-weight: 500;
   letter-spacing: 0.01em;
-}
-
-/* Le bouton central deborde vers le haut : c'est le seul aplat vert de l'ecran. */
-.onglets__demarrer {
-  justify-self: center;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-top: -18px;
-  border-radius: var(--r-plein);
-  background: var(--vert);
-  color: var(--sur-vert);
-  box-shadow: 0 6px 20px #d3fb4f33;
-  transition: transform var(--tres-court) var(--courbe), filter var(--tres-court) linear;
-}
-
-.onglets__demarrer:active {
-  transform: scale(0.94);
-  filter: brightness(0.94);
 }

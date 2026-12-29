@@ -46,28 +46,18 @@
 }
 
 .exec__compte {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 10px;
-}
-
-.exec__tonnage {
-  font-size: var(--t-ecran);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  line-height: 1;
-}
-
-.exec__unite {
+  margin-top: 10px;
   font-size: var(--t-menu);
-  font-weight: 500;
   color: var(--gris);
 }
 
-.exec__reference {
-  font-size: var(--t-etiquette);
-  color: var(--gris-sourd);
+.exec__fin {
+  min-height: var(--cible);
+  margin-right: -8px;
+  padding-inline: 8px;
+  font-size: var(--t-corps);
+  font-weight: 600;
+  color: var(--vert);
 }
 
 /* --- Rail d'exercices ------------------------------------------------------- */
@@ -132,244 +122,219 @@
 /* --- Corps ------------------------------------------------------------------ */
 
 .exec__corps {
+  grid-template-rows: auto auto 1fr;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 14px var(--gouttiere) 18px;
   display: grid;
-  align-content: start;
-  gap: 12px;
+  gap: 14px;
 }
 
-.bloc-exo {
-  padding: 14px;
-  border-radius: var(--r-m);
-  background: var(--carte);
-  border: 1px solid var(--trait);
-}
-
-.bloc-exo__tete {
+.encours {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: 14px;
 }
 
-/* Le dessin de l'exercice en cours est déjà vert par défaut ; on lui donne
-   seulement sa taille de bloc. */
-.bloc-exo__illu {
-  flex: none;
-}
-
-.bloc-exo__nommage {
+.encours__nommage {
   flex: 1;
   min-width: 0;
 }
 
-.bloc-exo__nom {
-  font-size: var(--t-appui);
+.encours__nom {
+  font-size: var(--t-titre);
   font-weight: 600;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
-.bloc-exo__sous {
-  margin-top: 2px;
-  font-size: var(--t-etiquette);
-  color: var(--gris-sourd);
-}
-
-.bloc-exo__rang {
-  align-self: flex-start;
-}
-
-/* --- Les séries ------------------------------------------------------------- */
-
-.series {
-  display: grid;
-  gap: 2px;
-}
-
-.serie {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 2px 8px;
-  border-radius: var(--r-s);
-  font-size: var(--t-corps);
+.encours__raison {
+  margin-top: 4px;
+  font-size: var(--t-menu);
+  line-height: 1.35;
   color: var(--gris);
 }
 
-.serie[data-etat='a-venir'] {
+.encours__options {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--cible);
+  height: var(--cible);
+  margin-right: -10px;
+  color: var(--gris);
+}
+
+/* --- Les séries : une ligne de cases, celle en cours cerclée de vert. ------- */
+
+.series {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+  gap: 6px;
+}
+
+.serie {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 4px;
+  border: 1px solid var(--trait);
+  border-radius: var(--r-s);
+  background: var(--carte);
+  text-align: center;
   color: var(--gris-sourd);
 }
 
-/* La ligne active est la seule chose éclairée du bloc. */
-.serie[data-etat='active'] {
-  min-height: 58px;
+.serie[data-etat='faite'] {
   background: var(--carte-haute);
-  outline: 1px solid var(--trait-appuye);
+  border-color: var(--trait-appuye);
+  color: var(--blanc);
+}
+
+.serie[data-etat='active'] {
+  border-color: var(--vert);
   color: var(--blanc);
 }
 
 .serie__rang {
-  width: 16px;
   font-size: var(--t-etiquette);
-  color: var(--gris-sourd);
-  text-align: center;
+  color: var(--gris);
 }
 
-.serie[data-etat='active'] .serie__rang {
-  color: var(--blanc);
-}
-
-.serie__valeurs {
-  flex: 1;
-  font-size: var(--t-corps);
-}
-
-.serie__croix {
-  color: var(--gris-sourd);
-  padding-inline: 2px;
-}
-
-.serie__unite {
-  font-family: var(--police);
-  font-size: var(--t-etiquette);
+.serie__valeur {
+  font-size: var(--t-menu);
   font-weight: 600;
-  letter-spacing: var(--interlettrage);
-  text-transform: uppercase;
-  color: var(--gris-sourd);
-  margin-left: 4px;
+  white-space: nowrap;
 }
 
-/* Champ actif : on tape dessus pour choisir ce que le pavé modifie. */
-.serie__champ {
+/* --- La saisie : deux grands nombres, un pas de chaque côté. ---------------- */
+
+.saisie {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+}
+
+.valeur {
+  display: grid;
+  grid-template-columns: 52px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+}
+
+.valeur .bouton-rond {
+  width: 52px;
+  height: 52px;
+}
+
+.valeur__chiffre {
   display: flex;
   align-items: baseline;
-  gap: 2px;
-  min-height: 44px;
-  padding: 4px 10px;
-  border-radius: var(--r-s);
-  border: 1px solid transparent;
-  font-size: var(--t-titre);
-  font-weight: 600;
-  color: var(--blanc);
-}
-
-.serie__champ[data-choisi='true'] {
-  border-color: var(--vert);
-  background: var(--vert-voile);
-}
-
-.serie__champ[data-choisi='true'] .serie__unite {
-  color: var(--vert);
-}
-
-.serie__tonnage {
-  margin-left: auto;
-  font-size: var(--t-menu);
-  color: var(--gris-sourd);
-}
-
-.serie__rpe {
-  font-size: var(--t-etiquette);
-  color: var(--gris-sourd);
-}
-
-.serie__coche {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  color: var(--vert);
-}
-
-.chargement {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--trait);
-  font-size: var(--t-etiquette);
-  color: var(--gris);
-}
-
-/* --- Bandeaux --------------------------------------------------------------- */
-
-.bandeau {
-  display: flex;
-  gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--r-s);
-  border: 1px solid;
-}
-
-.bandeau__pastille {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  margin-top: 6px;
-  border-radius: 50%;
-}
-
-.bandeau--baisse {
-  background: var(--corail-voile);
-  border-color: var(--corail-trait);
-}
-
-.bandeau--baisse .bandeau__pastille {
-  background: var(--corail);
-}
-
-.bandeau--devant {
-  background: var(--vert-voile);
-  border-color: var(--vert-trait);
-}
-
-.bandeau--devant .bandeau__pastille {
-  background: var(--vert);
-}
-
-.bandeau__titre {
-  font-size: var(--t-corps);
-  font-weight: 600;
-}
-
-.bandeau__detail {
-  margin-top: 3px;
-  font-size: var(--t-menu);
-  color: var(--gris);
-}
-
-/* --- Passage à l'exercice suivant ------------------------------------------- */
-
-.suivant {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 2px 12px;
-  text-align: left;
-  padding: 14px;
+  justify-content: center;
+  gap: 6px;
+  min-height: 76px;
   border-radius: var(--r-m);
-  background: var(--carte);
-  border: 1px solid var(--trait);
 }
 
-.suivant__nom {
+.valeur__chiffre[data-choisi='true'] {
+  background: var(--carte);
+  box-shadow: inset 0 0 0 1px var(--vert);
+}
+
+.valeur__nombre {
+  font-size: 4rem;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1;
+}
+
+.valeur__unite {
+  font-size: var(--t-corps);
+  color: var(--gris);
+}
+
+.saisie__aide {
+  text-align: center;
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+.exec__vide {
+  display: grid;
+  gap: 14px;
+  padding: 18px 0;
+  color: var(--gris);
+}
+
+/* --- Le ressenti : un geste, et la série est notée. -------------------------- */
+
+.ressenti {
+  padding: 12px var(--gouttiere) calc(12px + var(--bas-sur));
+  background: var(--carte);
+  border-top: 1px solid var(--trait);
+}
+
+.ressenti__titre {
+  margin-bottom: 10px;
+  text-align: center;
+  font-size: var(--t-corps);
+  font-weight: 500;
+}
+
+.ressenti__choix {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.ressenti__bouton {
+  display: grid;
+  align-content: center;
+  gap: 1px;
+  min-height: 72px;
+  padding: 6px;
+  border-radius: var(--r-m);
+  background: var(--carte-haute);
+  border: 1px solid var(--trait-appuye);
+}
+
+/* « Juste » est la réponse visée : c'est la plus fréquente, donc la plus visible. */
+.ressenti__bouton[data-appuye='true'] {
+  background: var(--vert);
+  border-color: var(--vert);
+  color: var(--sur-vert);
+}
+
+.ressenti__bouton:active {
+  filter: brightness(0.88);
+}
+
+.ressenti__nom {
   font-size: var(--t-appui);
   font-weight: 600;
 }
 
-.suivant__chevron {
-  grid-row: 1 / span 2;
-  grid-column: 2;
-  color: var(--gris-sourd);
+.ressenti__aide {
+  font-size: var(--t-etiquette);
+  line-height: 1.25;
+  color: var(--gris);
+}
+
+.ressenti__bouton[data-appuye='true'] .ressenti__aide {
+  color: var(--sur-vert);
+}
+
+.ressenti__annuler {
+  width: 100%;
+  min-height: var(--cible);
+  margin-top: 6px;
+  font-size: var(--t-corps);
+  color: var(--corail);
 }
 
 /* --- Feuille de fin de seance ---------------------------------------------- */
-
-.fin {
-  display: grid;
-  gap: 12px;
-}
 
 .fin__avertissement {
   padding: 10px 12px;

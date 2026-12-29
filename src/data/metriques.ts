@@ -22,6 +22,9 @@ export interface Serie {
 
 export const produitTonnage = (type: TypeExercice): boolean => type === 'charge_reps';
 
+/** Exercices tenus : on compte des secondes, pas des répétitions. */
+export const enSecondes = (type: TypeExercice): boolean => type === 'duree' || type === 'distance_duree';
+
 export function tonnageSerie(s: Serie, type: TypeExercice): number {
   if (!produitTonnage(type) || s.echauffement) return 0;
   return s.reps * s.charge;
@@ -109,6 +112,9 @@ export const formatNombre = (n: number): string =>
  * produit mécaniquement un carnet qui compte, et elles sautent aux yeux sur la
  * toute première séance — celle où il n'y a justement qu'un exercice.
  */
+/** Le ressenti d'une série, tel qu'on l'a touché. */
+export const nomRessenti = (rpe?: number) => (rpe === undefined ? '' : rpe <= 7.5 ? 'Facile' : rpe < 10 ? 'Juste' : 'À fond');
+
 export const pluriel = (n: number, mot: string, forme = `${mot}s`): string =>
   Math.abs(n) >= 2 ? forme : mot;
 

@@ -1,0 +1,48 @@
+/* La saisie après coup : une ligne par exercice, trois nombres. */
+
+.apres__exo {
+  display: grid;
+  gap: 10px;
+  padding-block: 14px;
+}
+
+.apres__exo + .apres__exo {
+  border-top: 1px solid var(--trait);
+}
+
+.apres__tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 500;
+}
+
+.apres__tete > span {
+  flex: 1;
+}
+
+.apres__retirer {
+  display: grid;
+  place-items: center;
+  width: var(--cible);
+  height: var(--cible);
+  margin: -8px -12px -8px 0;
+  color: var(--gris);
+}
+
+.trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.duo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bloc .champ__saisie {
+  background: var(--carte-haute);
+  border-color: var(--trait-appuye);
+}

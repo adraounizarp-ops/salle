@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect } from 'preact/hooks';
 import * as magasin from '../data/magasin';
 import { enCours, historique, mesures, modeles, pret, reglages } from '../data/magasin';
+import type { Proposition } from '../data/coach';
+import { modeleChoisi, proposition, vientDeFinir } from '../data/etat';
 import type { Modele } from '../data/modele';
+import { exercicesConnus, modeleDe } from '../data/selection';
 import { Ecran } from '../ui/Ecran';
 import { feuillesOuvertes } from '../ui/Feuille';
-import { FeuilleDepart } from '../ui/FeuilleDepart';
 import { Onglets } from '../ui/Onglets';
 import { Accueil } from '../screens/Accueil';
 import { Execution } from '../screens/Execution';
@@ -15,6 +17,8 @@ import { Reglages } from '../screens/Reglages';
 import { Seances } from '../screens/Seances';
 import { SeanceDetail } from '../screens/SeanceDetail';
 import { SeanceEditeur } from '../screens/SeanceEditeur';
+import { SeanceProposee } from '../screens/SeanceProposee';
+import { ApresCoup } from '../screens/ApresCoup';
 import { aller, allerOnglet, apparier, chemin, ongletDe, remplacer, retour } from './routeur';
 import './shell.css';
 
@@ -25,8 +29,6 @@ import './shell.css';
  * seul module à parler à la base.
  */
 export function Shell() {
-  const [depart, setDepart] = useState(false);
-
   useEffect(() => {
     void magasin.demarrer();
 
@@ -52,22 +54,30 @@ export function Shell() {
   // dans la même bande de pixels, et laisser les deux se superposer revient à
   // parier sur l'ordre d'empilement du navigateur.
   const pleinEcran = Boolean(
-    apparier('/execution') || apparier('/seances/nouvelle') || apparier('/seances/:id/modifier'),
+    apparier('/execution') || apparier('/seances/nouvelle') || apparier('/seances/:id/modifier') || apparier('/apres-coup'),
   );
 
   const sansOnglets = pleinEcran || feuillesOuvertes.value > 0;
 
-  const demarrer = (m: Modele) => {
-    setDepart(false);
-    magasin.majEnCours(magasin.preparer(m));
+  const demarrer = (p: Proposition) => {
+    magasin.majEnCours(magasin.preparer(p));
+    modeleChoisi.value = null;
     aller('/execution');
+  };
+  /** Partir d'un modèle passe par le coach : mêmes charges que dans l'onglet Séance. */
+  const demarrerModele = (m: Modele) => {
+    const p = proposition('prevue', m);
+    if (p) demarrer(p);
   };
 
   const terminer = async (note?: string) => {
     const faite = await magasin.terminer(note);
     // On atterrit sur le bilan de la séance qu'on vient de faire, pas sur une
     // liste où il faudrait la retrouver.
-    if (faite) remplacer(`/historique/${faite.id}`);
+    if (faite) {
+      vientDeFinir.value = faite.id;
+      remplacer(`/historique/${faite.id}`);
+    }
     else allerOnglet('/');
   };
 
@@ -94,7 +104,7 @@ export function Shell() {
           rappelExport={magasin.exportDepasse()}
           onReglages={() => aller('/reglages')}
           onReprendre={() => aller('/execution')}
-          onDemarrer={demarrer}
+          onDemarrer={demarrerModele}
           onSeance={(s) => aller(`/historique/${s.id}`)}
           onToutesLesSeances={() => allerOnglet('/seances')}
           onHistorique={() => allerOnglet('/historique')}
@@ -102,6 +112,23 @@ export function Shell() {
         />
       );
     }
+
+    if (apparier('/seance')) {
+      return (
+        <SeanceProposee
+          onDemarrer={demarrer}
+          onReprendre={() => aller('/execution')}
+          onLibre={() => {
+            magasin.majEnCours(magasin.seanceLibre());
+            aller('/execution');
+          }}
+          onApresCoup={() => aller('/apres-coup')}
+          onGerer={() => aller('/seances')}
+        />
+      );
+    }
+
+    if (apparier('/apres-coup')) return <ApresCoup onRetour={retour} onFait={(s) => { vientDeFinir.value = s.id; remplacer(`/historique/${s.id}`); }} />;
 
     if (apparier('/seances')) {
       return (
@@ -111,6 +138,7 @@ export function Shell() {
           onOuvrir={(m) => aller(`/seances/${m.id}`)}
           onFavorite={(m) => void magasin.basculerFavorite(m.id)}
           onNouvelle={() => aller('/seances/nouvelle')}
+          onRetour={() => allerOnglet('/seance')}
         />
       );
     }
@@ -164,7 +192,7 @@ export function Shell() {
           onRetour={retour}
           onFavorite={() => void magasin.basculerFavorite(m.id)}
           onModifier={() => aller(`/seances/${m.id}/modifier`)}
-          onDemarrer={() => demarrer(m)}
+          onDemarrer={() => demarrerModele(m)}
           onSupprimer={async () => {
             await magasin.supprimerModele(m.id);
             allerOnglet('/seances');
@@ -179,11 +207,12 @@ export function Shell() {
       return (
         <Execution
           seance={s}
+          connus={exercicesConnus(historique.value, modeles.value)}
           onChangement={magasin.majEnCours}
-          onQuitter={() => allerOnglet('/')}
+          onQuitter={() => allerOnglet('/seance')}
           onAbandonner={async () => {
             await magasin.abandonner();
-            allerOnglet('/');
+            allerOnglet('/seance');
           }}
           onTerminer={terminer}
           avecSon={reglages.value.sonRepos}
@@ -199,10 +228,12 @@ export function Shell() {
         <HistoriqueDetail
           seance={s}
           historique={historique.value}
+          modeles={modeles.value}
           onRetour={() => allerOnglet('/historique')}
           onRefaire={() => {
-            const m = s.modeleId ? modeles.value.find((x) => x.id === s.modeleId) : undefined;
-            if (m) demarrer(m);
+            // Modèle supprimé ou séance libre : on repart des exercices faits.
+            const m = modeles.value.find((x) => x.id === s.modeleId) ?? modeleDe(s);
+            demarrerModele(m);
           }}
           onSupprimer={async () => {
             await magasin.supprimerSeance(s.id);
@@ -217,7 +248,7 @@ export function Shell() {
         <Historique
           historique={historique.value}
           onOuvrir={(s) => aller(`/historique/${s.id}`)}
-          onDemarrer={() => setDepart(true)}
+          onDemarrer={() => allerOnglet('/seance')}
         />
       );
     }
@@ -257,26 +288,9 @@ export function Shell() {
       <div class="shell__ecran">{ecran()}</div>
 
       {!sansOnglets && (
-        <Onglets actif={ongletDe(route)} onOnglet={allerOnglet} onDemarrer={() => setDepart(true)} />
+        <Onglets actif={ongletDe(route)} onOnglet={allerOnglet} />
       )}
 
-      {depart && (
-        <FeuilleDepart
-          modeles={modeles.value}
-          historique={historique.value}
-          enCours={enCours.value}
-          onReprendre={() => {
-            setDepart(false);
-            aller('/execution');
-          }}
-          onDemarrer={demarrer}
-          onLibre={() => {
-            setDepart(false);
-            aller('/seances/nouvelle');
-          }}
-          onFermer={() => setDepart(false)}
-        />
-      )}
     </div>
   );
 }

@@ -219,6 +219,18 @@ select {
   color: var(--gris-sourd);
 }
 
+/* Le nom d'un champ : petit et gris, en bas de casse comme tout le reste. */
+.champ__nom {
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+/* Des blocs empilés, espacés pareil partout. */
+.pile {
+  display: grid;
+  gap: 12px;
+}
+
 /* Jeton de filtre. Partagé par quatre écrans — les onglets de Séances, les
    puces de Progrès, les disques des Réglages, le matériel du sélecteur — donc
    il vit ici et non dans la feuille de l'un d'eux. */

@@ -253,3 +253,15 @@ export const nomMoisCourt = (mois: number) => MOIS[mois].slice(0, 4).replace('ju
 export const nomJourCourt = (d: Date) => JOURS[d.getDay()].slice(0, 3);
 
 export const dateLongue = (d: Date) => `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
+
+/** Une séance passée relue comme un modèle : pour la refaire, ou préparer la suivante. */
+export const modeleDe = (s: SeanceFaite): Modele => ({
+  id: s.modeleId ?? '',
+  nom: s.nom,
+  favorite: false,
+  lignes: s.exercices.map((e) => {
+    const dures = e.series.filter((x) => !x.echauffement);
+    const reps = dures.map((x) => x.reps);
+    return { slug: e.slug, series: Math.max(1, dures.length), reps: [Math.min(8, ...reps), Math.max(12, ...reps)] as [number, number], charge: Math.max(0, ...dures.map((x) => x.charge)), reposSec: 120 };
+  }),
+});

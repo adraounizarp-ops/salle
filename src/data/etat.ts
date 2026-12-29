@@ -1,0 +1,95 @@
+import { computed, effect, signal } from '@preact/signals';
+import { choisirModele, effets, passages, proposer, type Version } from './coach';
+import { forme, formeHabituelle, serieForme } from './forme';
+import { habitudes, historique, journal, jours, mesures, modeles, profil, repas } from './magasin';
+import { besoins, duJour, totaux } from './nutrition';
+import { courbeEnergie, courbeStress } from './stress';
+import { PROFIL_PAR_DEFAUT, cleJour, decaler, minuteDuJour, moyenne } from './suivi';
+import { seriesSeance } from './selection';
+
+/**
+ * Ce que les écrans affichent, calculé une seule fois. Jour, Séance, Manger,
+ * Coach et Moi lisent les mêmes valeurs : deux écrans ne peuvent pas se
+ * contredire sur le même chiffre.
+ */
+
+export const maintenant = signal(Date.now());
+const battre = () => { maintenant.value = Date.now(); };
+setInterval(battre, 60_000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && battre());
+
+// Une séance ou un repas qu'on vient de noter ne doit pas se retrouver « dans le futur ».
+effect(() => {
+  void [historique.value, repas.value, jours.value, journal.value];
+  battre();
+});
+
+export const aujourdhui = computed(() => cleJour(maintenant.value));
+export const profilActif = computed(() => profil.value ?? PROFIL_PAR_DEFAUT);
+export const jourCourant = computed(() => jours.value.find((j) => j.id === aujourdhui.value));
+
+// --- Forme --------------------------------------------------------------------------
+
+export const laForme = computed(() => forme(jours.value, historique.value, profilActif.value, aujourdhui.value, maintenant.value));
+export const serieDeForme = computed(() => {
+  const s = serieForme(jours.value, historique.value, profilActif.value, aujourdhui.value, 15);
+  // Le point du jour est celui affiché en grand, à la minute près.
+  s[s.length - 1].score = laForme.value?.score ?? null;
+  return s;
+});
+export const niveauHabituel = computed(() => formeHabituelle(serieDeForme.value.slice(0, -1)));
+
+// --- Séance --------------------------------------------------------------------------
+
+export const choixDuCoach = computed(() => choisirModele(modeles.value, historique.value, maintenant.value));
+/** La séance que l'on regarde : celle du coach, sauf si on en a choisi une autre. */
+export const modeleChoisi = signal<string | null>(null);
+export const modeleRegarde = computed(() => modeles.value.find((m) => m.id === modeleChoisi.value && m.lignes.length > 0) ?? choixDuCoach.value?.modele ?? null);
+
+/** La même fonction partout : la version courte du Coach est celle de Séance. */
+export const proposition = (version: Version, modele = modeleRegarde.value) => {
+  if (!modele) return null;
+  const c = choixDuCoach.value;
+  return proposer(modele, historique.value, version, laForme.value, maintenant.value, c?.modele.id === modele.id ? c.repos : undefined);
+};
+
+/** Forme basse, marge comprise : la version légère est présélectionnée. */
+export const versionConseillee = computed<Version>(() => (laForme.value && laForme.value.score + laForme.value.marge < 50 ? 'legere' : 'prevue'));
+
+export const seancesDuJour = computed(() => historique.value.filter((s) => cleJour(s.date) === aujourdhui.value));
+
+/** La séance qu'on vient d'enregistrer : son bilan mène à Jour, pas à « refaire ». */
+export const vientDeFinir = signal<string | null>(null);
+
+// --- Corps et repas --------------------------------------------------------------------
+
+export const dernierPoids = computed(() => [...mesures.value].reverse().find((m) => m.poids !== undefined)?.poids);
+
+/** Dépense vue par la montre, sur les jours finis des deux dernières semaines. */
+const depenseMesuree = computed(() => {
+  const debut = decaler(aujourdhui.value, -14);
+  const v = jours.value.filter((j) => j.id >= debut && j.id < aujourdhui.value && (j.basal ?? 0) > 1000 && j.actif !== undefined).map((j) => j.basal! + j.actif!);
+  return v.length ? { kcal: moyenne(v), jours: v.length } : undefined;
+});
+
+export const mesBesoins = computed(() => besoins(profilActif.value, dernierPoids.value, new Date(maintenant.value).getFullYear(), depenseMesuree.value));
+export const repasDuJour = computed(() => duJour(repas.value, aujourdhui.value));
+export const mange = computed(() => totaux(repasDuJour.value.flatMap((r) => r.portions)));
+
+// --- Stress et énergie --------------------------------------------------------------------
+
+const poulsHabituel = computed(() => {
+  const v = jours.value.filter((j) => j.poulsRepos !== undefined).slice(-14).map((j) => j.poulsRepos!);
+  return v.length ? moyenne(v) : undefined;
+});
+export const stressDuJour = computed(() => courbeStress(jourCourant.value, profilActif.value, poulsHabituel.value, new Date(maintenant.value).getFullYear()).filter((p) => p.minute >= profilActif.value.lever - 30));
+export const energieDuJour = computed(() => {
+  if (!laForme.value) return [];
+  return courbeEnergie(laForme.value.score, profilActif.value.lever, minuteDuJour(maintenant.value), stressDuJour.value, seancesDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: seriesSeance(s) })));
+});
+
+// --- Habitudes -------------------------------------------------------------------------------
+
+export const mesEffets = computed(() => effets(journal.value, jours.value, habitudes.value));
+
+export { passages };

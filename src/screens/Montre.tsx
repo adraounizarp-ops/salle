@@ -47,8 +47,10 @@ export function Montre() {
   };
 
   const coller = async () => {
-    try { await recevoir(await navigator.clipboard.readText()); }
-    catch { setErreur('Le téléphone n’a pas laissé lire le presse-papiers. Colle le texte dans le champ ci-dessous.'); setSecours(true); }
+    let lu: string;
+    try { lu = await navigator.clipboard.readText(); }
+    catch { setErreur('Le téléphone n’a pas laissé lire le presse-papiers. Colle le texte dans le champ ci-dessous.'); setSecours(true); return; }
+    await recevoir(lu);
   };
 
   return (

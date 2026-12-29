@@ -14,9 +14,9 @@ export default defineConfig({
       // Pas d'`includeAssets` : les icônes sont déjà prises par globPatterns,
       // et les déclarer deux fois les précacherait en double.
       manifest: {
-        name: 'Salle — carnet de tonnage',
+        name: 'Salle',
         short_name: 'Salle',
-        description: 'Suivi de séances de musculation et de tonnage, hors-ligne.',
+        description: 'Forme du jour, séance proposée, repas et progrès, dans ton téléphone.',
         lang: 'fr',
         start_url: base,
         scope: base,
@@ -36,6 +36,12 @@ export default defineConfig({
         globIgnores: ['ex/**'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // Le lecteur de codes-barres : tiré au premier scan, gardé ensuite.
+            urlPattern: ({ url }) => url.pathname.endsWith('.wasm'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'codes-barres', expiration: { maxEntries: 2 } },
+          },
           {
             urlPattern: ({ url }) => url.pathname.includes('/ex/'),
             handler: 'CacheFirst',

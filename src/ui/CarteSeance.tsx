@@ -31,34 +31,6 @@ interface Commun {
   onOuvrir: () => void;
 }
 
-/**
- * La carte compacte de l'accueil. Elle porte l'illustration de son premier
- * exercice : deux séances ne se ressemblent jamais, sans avoir besoin de
- * photos.
- */
-export function CarteFavorite({ modele, dernierTonnage, derniereDate, onOuvrir }: Commun) {
-  return (
-    <button type="button" class="favorite pressable" onClick={onOuvrir}>
-      <span class="favorite__illu">
-        <Illustration slug={modele.lignes[0].slug} nom={fiche(modele.lignes[0].slug).nomFr} taille={54} />
-      </span>
-
-      <span class="favorite__nom">{modele.nom}</span>
-
-      {dernierTonnage ? (
-        <span class="favorite__tonnage donnee">
-          {formatNombre(dernierTonnage)}
-          <span class="favorite__unite">kg</span>
-        </span>
-      ) : (
-        <span class="favorite__tonnage favorite__tonnage--vide">jamais faite</span>
-      )}
-
-      <span class="favorite__quand">{derniereDate ? ilYA(derniereDate) : `${modele.lignes.length} exercices`}</span>
-    </button>
-  );
-}
-
 interface LigneProps extends Commun {
   nombreFois?: number;
   onFavorite?: () => void;

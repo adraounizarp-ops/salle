@@ -1,14 +1,27 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import * as magasin from '../data/magasin';
-import { enCours, historique, mesures, modeles, pret, reglages } from '../data/magasin';
+import { enCours, historique, mesures, modeles, pret, profil, reglages } from '../data/magasin';
 import type { Proposition } from '../data/coach';
-import { modeleChoisi, proposition, vientDeFinir } from '../data/etat';
+import { aujourdhui, modeleChoisi, proposition, vientDeFinir } from '../data/etat';
 import type { Modele } from '../data/modele';
 import { exercicesConnus, modeleDe } from '../data/selection';
 import { Ecran } from '../ui/Ecran';
 import { feuillesOuvertes } from '../ui/Feuille';
 import { Onglets } from '../ui/Onglets';
-import { Accueil } from '../screens/Accueil';
+import { AjouterAliment, ScannerAliment } from '../screens/AjouterAliment';
+import { Analyses } from '../screens/Analyses';
+import { Coach } from '../screens/Coach';
+import { Forme } from '../screens/Forme';
+import { Jour } from '../screens/Jour';
+import { Journal } from '../screens/Journal';
+import { Manger } from '../screens/Manger';
+import { Moi } from '../screens/Moi';
+import { Montre } from '../screens/Montre';
+import { Depart, Profil } from '../screens/Profil';
+import { Sommeil } from '../screens/Sommeil';
+import { Stress } from '../screens/Stress';
+import { Annonce } from '../ui/Annonce';
+import { Confirmation } from '../ui/Confirmation';
 import { Execution } from '../screens/Execution';
 import { Historique } from '../screens/Historique';
 import { HistoriqueDetail } from '../screens/HistoriqueDetail';
@@ -20,6 +33,7 @@ import { SeanceEditeur } from '../screens/SeanceEditeur';
 import { SeanceProposee } from '../screens/SeanceProposee';
 import { ApresCoup } from '../screens/ApresCoup';
 import { aller, allerOnglet, apparier, chemin, ongletDe, remplacer, retour } from './routeur';
+import '../ui/blocs.css';
 import './shell.css';
 
 /**
@@ -29,6 +43,8 @@ import './shell.css';
  * seul module à parler à la base.
  */
 export function Shell() {
+  const [aRemplacer, setARemplacer] = useState<Proposition | null>(null);
+
   useEffect(() => {
     void magasin.demarrer();
 
@@ -59,11 +75,14 @@ export function Shell() {
 
   const sansOnglets = pleinEcran || feuillesOuvertes.value > 0;
 
-  const demarrer = (p: Proposition) => {
+  const lancer = (p: Proposition) => {
+    setARemplacer(null);
     magasin.majEnCours(magasin.preparer(p));
     modeleChoisi.value = null;
     aller('/execution');
   };
+  /** Une séance déjà entamée ne s'écrase pas sans le demander. */
+  const demarrer = (p: Proposition) => (enCours.value?.exercices.some((e) => e.series.some((s) => s.faite)) ? setARemplacer(p) : lancer(p));
   /** Partir d'un modèle passe par le coach : mêmes charges que dans l'onglet Séance. */
   const demarrerModele = (m: Modele) => {
     const p = proposition('prevue', m);
@@ -93,24 +112,35 @@ export function Shell() {
     );
   }
 
+  // Premier lancement, ou première fois depuis la refonte : trois questions. Une séance en cours passe avant.
+  if (profil.value === null && !enCours.value) {
+    return (
+      <div class="shell" data-plein="true">
+        <div class="shell__ecran"><Depart /></div>
+      </div>
+    );
+  }
+
   const ecran = () => {
-    if (apparier('/')) {
-      return (
-        <Accueil
-          prenom={reglages.value.prenom}
-          modeles={modeles.value}
-          historique={historique.value}
-          enCours={enCours.value}
-          rappelExport={magasin.exportDepasse()}
-          onReglages={() => aller('/reglages')}
-          onReprendre={() => aller('/execution')}
-          onDemarrer={demarrerModele}
-          onSeance={(s) => aller(`/historique/${s.id}`)}
-          onToutesLesSeances={() => allerOnglet('/seances')}
-          onHistorique={() => allerOnglet('/historique')}
-          onNouvelle={() => aller('/seances/nouvelle')}
-        />
-      );
+    if (apparier('/')) return <Jour />;
+    if (apparier('/forme')) return <Forme />;
+    if (apparier('/sommeil')) return <Sommeil />;
+    if (apparier('/sommeil/noter')) return <Sommeil noter />;
+    if (apparier('/stress')) return <Stress />;
+    if (apparier('/montre')) return <Montre />;
+    if (apparier('/coach')) return <Coach />;
+    if (apparier('/moi')) return <Moi prenom={reglages.value.prenom} />;
+    if (apparier('/journal')) return <Journal />;
+    if (apparier('/analyses')) return <Analyses />;
+    if (apparier('/profil')) return <Profil />;
+
+    if (apparier('/manger')) return <Manger key={aujourdhui.value} jour={aujourdhui.value} />;
+    const repas = apparier('/manger/jour/:jour') ?? apparier('/manger/ajouter/:jour') ?? apparier('/manger/scanner/:jour');
+    if (repas) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(repas.jour) || repas.jour > aujourdhui.value) return <Introuvable />;
+      if (apparier('/manger/ajouter/:jour')) return <AjouterAliment jour={repas.jour} />;
+      if (apparier('/manger/scanner/:jour')) return <ScannerAliment jour={repas.jour} />;
+      return <Manger key={repas.jour} jour={repas.jour} />;
     }
 
     if (apparier('/seance')) {
@@ -138,7 +168,7 @@ export function Shell() {
           onOuvrir={(m) => aller(`/seances/${m.id}`)}
           onFavorite={(m) => void magasin.basculerFavorite(m.id)}
           onNouvelle={() => aller('/seances/nouvelle')}
-          onRetour={() => allerOnglet('/seance')}
+          onRetour={retour}
         />
       );
     }
@@ -229,7 +259,7 @@ export function Shell() {
           seance={s}
           historique={historique.value}
           modeles={modeles.value}
-          onRetour={() => allerOnglet('/historique')}
+          onRetour={retour}
           onRefaire={() => {
             // Modèle supprimé ou séance libre : on repart des exercices faits.
             const m = modeles.value.find((x) => x.id === s.modeleId) ?? modeleDe(s);
@@ -237,7 +267,7 @@ export function Shell() {
           }}
           onSupprimer={async () => {
             await magasin.supprimerSeance(s.id);
-            allerOnglet('/historique');
+            retour();
           }}
         />
       );
@@ -249,13 +279,16 @@ export function Shell() {
           historique={historique.value}
           onOuvrir={(s) => aller(`/historique/${s.id}`)}
           onDemarrer={() => allerOnglet('/seance')}
+          onRetour={retour}
         />
       );
     }
 
-    if (apparier('/progres')) {
+    if (apparier('/progres') || apparier('/progres/corps')) {
       return (
         <Progres
+          vueInitiale={apparier('/progres/corps') ? 'corps' : 'seance'}
+          onRetour={retour}
           modeles={modeles.value}
           historique={historique.value}
           mesures={mesures.value}
@@ -287,10 +320,17 @@ export function Shell() {
     <div class="shell" data-plein={pleinEcran ? 'true' : undefined}>
       <div class="shell__ecran">{ecran()}</div>
 
-      {!sansOnglets && (
-        <Onglets actif={ongletDe(route)} onOnglet={allerOnglet} />
+      {!sansOnglets && <Onglets actif={ongletDe(route)} onOnglet={allerOnglet} />}
+      <Annonce />
+      {aRemplacer && (
+        <Confirmation
+          titre={`Remplacer « ${enCours.value?.nom} » ?`}
+          texte="Cette séance est en cours et ses séries ne sont pas enregistrées. Termine-la d'abord si tu veux la garder."
+          action={`Commencer « ${aRemplacer.modele.nom} »`}
+          onConfirmer={() => lancer(aRemplacer)}
+          onFermer={() => setARemplacer(null)}
+        />
       )}
-
     </div>
   );
 }
@@ -298,7 +338,7 @@ export function Shell() {
 function Introuvable() {
   return (
     <Ecran titre="Écran introuvable" onRetour={() => allerOnglet('/')}>
-      <p class="chantier">Ce lien ne mène nulle part. Retour à l'accueil.</p>
+      <p class="chantier">Cette adresse n'existe pas ou plus.</p>
     </Ecran>
   );
 }

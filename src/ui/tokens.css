@@ -7,6 +7,9 @@
    ========================================================================== */
 
 :root {
+  /* Les champs natifs (date, heure, listes) suivent le thème sombre. */
+  color-scheme: dark;
+
   /* --- Surfaces */
   --noir: #0b0b0c; /* fond d'écran */
   --carte: #171719; /* carte, surface de graphique */

@@ -1,26 +1,50 @@
-# Salle — carnet de tonnage
+# Salle
 
-Suivi de séances de musculation pour iPhone. Application web installable (PWA) :
-pas d'App Store, pas de compte, pas de serveur. Les données restent dans le
-téléphone, l'hébergement est gratuit.
+Carnet de musculation, forme du jour, repas et coach, pour iPhone. Application
+web installable (PWA) : pas d'App Store, pas de compte, pas de serveur. Les
+données restent dans le téléphone, l'hébergement est gratuit.
 
 Cible : **iPhone 17 / 17 Pro** (402 × 874 pt), thème sombre uniquement.
 
-## Les cinq écrans
+## Le fil rouge
+
+**Où j'en suis, quoi faire, c'est noté, ce que ça change.** Un écran qui ne sert
+aucune de ces quatre étapes n'a rien à faire ici.
 
 | Onglet | Ce qu'on y fait |
 |---|---|
-| **Accueil** | Tonnage des 7 derniers jours, régularité du mois en points, raccourcis vers les séances favorites, volume par groupe, records récents |
-| **Séances** | Gérer ses modèles : créer, composer, réordonner, mettre en favorite |
-| **＋** | Feuille « Démarrer » : reprendre, une favorite, une autre séance, ou une séance libre |
-| **Historique** | Bandeau de régularité sur quatre mois, séances par mois, détail série par série |
-| **Progrès** | Quatre vues : tonnage par séance, 1RM estimé par exercice, séries dures par muscle contre la fourchette 10–20, et le **corps** — poids, tours de taille, de bras et de cuisse, avec photo de suivi |
+| **Jour** | La forme sur 100 et son calcul, la séance conseillée, les calories qui restent, le sommeil, le stress et l'énergie |
+| **Séance** | La séance proposée en trois versions (prévue, courte, légère), les autres modèles, une séance libre, une séance déjà faite à noter après coup |
+| **Manger** | Les repas d'habitude en un geste, la recherche d'aliment, le code-barres, l'eau et le café |
+| **Coach** | Ce qui monte, ce qui bloque, six questions, un résumé à envoyer soi-même à Claude |
+| **Moi** | Progrès, historique, corps, journal d'habitudes, prises de sang, montre, profil, réglages |
 
-Les **réglages** (barre, disques, règles de calcul, crédits) s'ouvrent depuis
-l'engrenage de l'accueil.
+Pendant une série, un seul geste : **Facile**, **Juste** ou **À fond**. Il valide la
+série et lance le repos. La charge suivante en découle.
 
-Pendant une séance, la barre d'onglets disparaît : l'écran passe en mode
-concentré et la place revient au pavé de saisie.
+## Ce que l'app calcule, et comment
+
+Tout est dans `src/data/`, sans réseau, avec des tests. Chaque chiffre estimé
+s'affiche avec sa marge, et sans donnée l'app dit ce qu'il manque.
+
+| Calcul | Règle | Appui |
+|---|---|---|
+| Forme (`forme.ts`) | Sommeil 40, VFC 30, pouls au repos 15, muscles 15. VFC et pouls comparés à l'habitude de la personne, VFC en logarithme | [Guide VFC de l'AIS](https://www.ais.gov.au/__data/assets/pdf_file/0013/1130260/HRV-BPG_FINAL.pdf) pour le logarithme. Les poids sont un choix |
+| Récupération des muscles | 72 h pour un repos complet | Convention, la même pour tous |
+| Progression (`coach.ts`) | Les répétitions d'abord, puis un cran de charge | Double progression, convention |
+| Volume | Alerte sous 10 séries par muscle et par semaine | Repère courant. La relation dose-effet est décrite par [Pelland et al.](https://sportrxiv.org/index.php/server/preprint/download/460/967/908), en prépublication |
+| Calories (`nutrition.ts`) | Mifflin-St Jeor, puis l'activité et l'objectif | [À 10 % près chez environ 82 % des 337 adultes d'une étude](https://pubmed.ncbi.nlm.nih.gov/23631843/), moins bien dans d'autres |
+| Protéines | 1,6 g par kg | [Morton et al. 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/) |
+| Café | Dernier café 8 h 45 avant le coucher | Convention |
+| Stress et énergie (`stress.ts`) | Écart entre le pouls du moment et le pouls au repos, hors séance | Estimation maison, pas une mesure |
+
+Rien de tout cela n'est un avis médical.
+
+## La montre
+
+iOS n'ouvre pas l'app Santé aux apps web. Un raccourci iPhone lit Santé et copie
+un texte, que **Moi → Ma montre** sait lire :
+[docs/raccourci-ma-journee.md](docs/raccourci-ma-journee.md).
 
 ## Direction visuelle — « Noir & Fluo »
 
@@ -44,6 +68,7 @@ dépendance.
 ```bash
 npm install
 npm run dev      # http://localhost:5173/salle/
+npm test         # les calculs
 npm run build    # vérification des types puis build de production
 ```
 
@@ -55,6 +80,7 @@ npm run catalog           # n'écrase pas l'existant
 npm run catalog -- --force
 npm run fonts             # re-télécharge et auto-héberge les polices
 npm run icones            # redessine les icônes de l'app
+npm run aliments          # refait public/aliments.json depuis le fichier Ciqual
 ```
 
 > Sur cette machine, `node` n'est pas dans le `PATH` système, ce qui casse les
@@ -63,27 +89,21 @@ npm run icones            # redessine les icônes de l'app
 
 ## État
 
-Le parcours complet marche et **tout est enregistré** dans IndexedDB : composer
-une séance, la faire, la retrouver dans l'historique, exporter la sauvegarde.
+Tout est enregistré dans IndexedDB (`base.ts`, version 3). La version 3 ajoute
+des tables sans toucher aux anciennes : un carnet de la version précédente
+s'ouvre tel quel, et l'ancienne application sait encore lire la base.
 
-Au premier lancement, trois modèles sont semés — Push, Pull, Jambes — mais
-**aucun historique** : de fausses séances fausseraient toutes les comparaisons
-de tonnage. Pour voir les écrans remplis, les réglages versent un trimestre de
-séances fictives à la demande.
+Au premier lancement, trois écrans demandent l'objectif, le corps et le sommeil,
+et un programme est proposé. Un carnet qui contient déjà des séances n'est jamais
+modifié. Pour voir les écrans remplis, les réglages versent des données d'essai à
+la demande.
 
-[`magasin.ts`](src/data/magasin.ts) est le seul module qui parle à la base ; les
-écrans lisent des signaux.
+[`magasin.ts`](src/data/magasin.ts) est le seul module qui écrit dans la base ;
+les écrans lisent des signaux, et [`etat.ts`](src/data/etat.ts) en dérive tout ce
+que plusieurs écrans partagent.
 
-Le bundle pèse **272 ko de JavaScript, 75 ko compressés**, dont 94 ko pour le
-seul catalogue d'exercices. Il reste d'un bloc : `fiche()` sert les noms sur
-tous les écrans, alors le découper reviendrait à faire attendre chacun d'eux
-pour économiser un téléchargement qui n'a lieu qu'une fois.
-
-Contrôlé sur tous les écrans — les quatre vues de Progrès, le sélecteur, la
-saisie d'un relevé, l'écran de séance — à 375 et à 402 pt, marges d'iPhone
-simulées : aucun texte sous 4,5:1, aucune cible tactile sous 44 pt, aucun
-débordement latéral, aucun libellé tronqué à l'exception des sous-titres
-anglais du sélecteur — coupés exprès, ils ne servent qu'à lever un doute.
+La table des aliments (240 ko) se charge dans Manger, le lecteur de codes-barres
+au premier scan.
 
 ## Déploiement
 
@@ -172,7 +192,7 @@ clic qui le suit : tirer une carte favorite ne démarre pas la séance.
 
 `Σ(répétitions × charge)` sur les **séries de travail** :
 
-- l'échauffement est enregistré, marqué `W`, et exclu ;
+- l'échauffement est enregistré, mais exclu ;
 - le poids du corps est exclu — sur une traction ou des dips lestés, seul le
   **lest** compte en kilos ; les répétitions sont comptées à part ;
 - un exercice au poids du corps, en durée ou en distance ne produit pas de
@@ -185,19 +205,28 @@ Une seule définition, dans [`src/data/metriques.ts`](src/data/metriques.ts).
 ```
 src/app/            coquille, routeur (pushState), état de l'application
 src/ui/             tokens, icônes, composants partagés
-src/screens/        les neuf écrans
+src/screens/        un fichier par écran
 src/charts/         graphiques faits main, sans librairie
 src/data/
   modele.ts         les formes de données
   base.ts           IndexedDB (Dexie), export et import
   magasin.ts        l'état de l'app — seul à écrire dans la base
+  etat.ts           ce que plusieurs écrans partagent
+  suivi.ts          jours, repas, journal, profil
+  sante.ts          lit le texte du raccourci
+  forme.ts          forme, dette de sommeil, coucher
+  stress.ts         stress et énergie
+  coach.ts          progression, choix de la séance, bilan, habitudes
+  nutrition.ts      besoins, repas, recherche, Open Food Facts
+  programme.ts      le programme de départ selon le profil
   metriques.ts      tonnage, 1RM Epley, comparaisons, alertes
   selection.ts      les questions que les écrans posent aux données
   disques.ts        calculateur de chargement de barre
   photo.ts          réduit une photo de suivi avant de la garder
   precache.ts       tire les illustrations pendant qu'il y a du réseau
   demarrage.ts      modèles semés + jeu d'essai engendré
-scripts/            catalogue d'exercices, polices, icônes
+tests/              les calculs (Vitest)
+scripts/            catalogue d'exercices, aliments, polices, icônes
 ```
 
-Attributions des illustrations, polices et icônes : [CREDITS.md](CREDITS.md).
+Attributions des illustrations, aliments, polices et icônes : [CREDITS.md](CREDITS.md).

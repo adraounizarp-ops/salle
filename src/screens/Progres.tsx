@@ -15,6 +15,7 @@ import {
   nomMoisCourt,
   nombreDe,
   records,
+  recordsRecents,
   serieTonnage,
   volumeParGroupe,
 } from '../data/selection';
@@ -24,6 +25,7 @@ import { Ecran, Section } from '../ui/Ecran';
 import { FeuilleMesure } from '../ui/FeuilleMesure';
 import { Icone } from '../ui/Icone';
 import { Segmente } from '../ui/Segmente';
+import '../ui/blocs.css';
 import './progres.css';
 
 type Vue = 'seance' | 'exercice' | 'muscle' | 'corps';
@@ -34,6 +36,9 @@ interface Props {
   mesures: Mesure[];
   onMesure: (m: Mesure) => void;
   onSupprimerMesure: (id: string) => void;
+  onRetour: () => void;
+  /** La vue ouverte d'abord : « Corps » quand on vient de cette ligne dans Moi. */
+  vueInitiale?: Vue;
 }
 
 const moyenneMobile = (v: number[], n: number) =>
@@ -45,14 +50,14 @@ const moyenneMobile = (v: number[], n: number) =>
 /** Repères d'hypertrophie : sous 10 séries on est léger, au-delà de 20 on sature. */
 const ZONE = [10, 20] as const;
 
-export function Progres({ modeles, historique, mesures, onMesure, onSupprimerMesure }: Props) {
-  const [vue, setVue] = useState<Vue>('seance');
+export function Progres({ modeles, historique, mesures, onMesure, onSupprimerMesure, onRetour, vueInitiale = 'seance' }: Props) {
+  const [vue, setVue] = useState<Vue>(vueInitiale);
   // `null` : la feuille est fermée. Un objet vide : on crée. Un relevé : on le
   // reprend.
   const [saisie, setSaisie] = useState<Mesure | 'nouveau' | null>(null);
 
   return (
-    <Ecran titre="Progrès" sous="13 dernières semaines">
+    <Ecran titre="Progrès" sous="13 dernières semaines" onRetour={onRetour}>
       <Segmente
         etiquette="Ce qu'on regarde"
         valeur={vue}
@@ -67,6 +72,7 @@ export function Progres({ modeles, historique, mesures, onMesure, onSupprimerMes
 
       {vue === 'seance' && <ParSeance modeles={modeles} historique={historique} />}
       {vue === 'exercice' && <ParExercice historique={historique} />}
+      {vue === 'exercice' && <RecordsRecents historique={historique} />}
       {vue === 'muscle' && <ParMuscle historique={historique} />}
       {vue === 'corps' && (
         <ParCorps
@@ -89,6 +95,29 @@ export function Progres({ modeles, historique, mesures, onMesure, onSupprimerMes
         />
       )}
     </Ecran>
+  );
+}
+
+/** Les meilleures séries battues ce mois-ci. */
+function RecordsRecents({ historique }: { historique: SeanceFaite[] }) {
+  const l = recordsRecents(historique, 30);
+  if (!l.length) return null;
+  return (
+    <Section titre="Records des 30 derniers jours">
+      <ul class="bloc bloc--lignes">
+        {l.map((r) => (
+          <li key={r.slug}>
+            <div class="ligne">
+              <span class="ligne__texte">
+                <span class="ligne__nom">{fiche(r.slug).nomFr}</span>
+                <span class="ligne__detail">{ilYA(r.date)}</span>
+              </span>
+              <span class="ligne__valeur">{r.reps} × {formatCharge(r.charge)} kg</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Section>
   );
 }
 

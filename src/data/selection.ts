@@ -54,8 +54,10 @@ export const nombreDe = (historique: readonly SeanceFaite[], modeleId: string): 
   historique.filter((s) => s.modeleId === modeleId).length;
 
 /** Suite des tonnages d'un modèle, du plus ancien au plus récent. */
+/** Le tonnage de chaque exécution complète. Une version courte ou légère ferait un creux qui n'en est pas un. */
 export const serieTonnage = (historique: readonly SeanceFaite[], modeleId: string): number[] =>
   historique
+    .filter((s) => !s.version)
     .filter((s) => s.modeleId === modeleId)
     .sort((a, b) => a.date - b.date)
     .map(tonnageSeance);

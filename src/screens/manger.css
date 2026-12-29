@@ -1,0 +1,147 @@
+/* Manger : un besoin, une barre, des repas. */
+
+.jours {
+  display: flex;
+  gap: 8px;
+}
+
+.bouton-rond:disabled {
+  opacity: 0.35;
+}
+
+.faux-champ {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  font-weight: 400;
+  color: var(--gris);
+}
+
+.macros {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.macro {
+  display: grid;
+  grid-template-columns: 84px 1fr 92px;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-menu);
+}
+
+.macro__valeur {
+  order: 3;
+  text-align: right;
+  font-weight: 600;
+}
+
+.macro__valeur .gris {
+  font-weight: 400;
+}
+
+.macro__piste {
+  position: relative;
+  height: 6px;
+  border-radius: var(--r-plein);
+  background: var(--carte-haute);
+}
+
+.macro__piste span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--vert-3);
+}
+
+.macro__piste i {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--blanc);
+}
+
+.compteur__valeur {
+  min-width: 52px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.grammes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--gris);
+}
+
+.grammes .champ__saisie {
+  width: 74px;
+  text-align: right;
+  background: var(--carte-haute);
+  color: var(--blanc);
+}
+
+/* --- Recherche --------------------------------------------------------------- */
+
+.recherche {
+  position: sticky;
+  top: calc((var(--haut-sur) + 14px) * -1);
+  z-index: 2;
+  margin-inline: calc(var(--gouttiere) * -1);
+  padding: 4px var(--gouttiere) 10px;
+  background: var(--noir);
+}
+
+.doses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.apercu {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+.apercu strong {
+  display: block;
+  font-size: var(--t-titre);
+  color: var(--blanc);
+}
+
+.camera {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-m);
+  background: var(--carte);
+}
+
+.camera video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera__visee {
+  position: absolute;
+  inset: 32% 12%;
+  border: 2px solid var(--vert);
+  border-radius: var(--r-s);
+}
+
+.cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}

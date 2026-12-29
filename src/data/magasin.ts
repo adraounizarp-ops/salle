@@ -314,6 +314,8 @@ export async function majReglages(modif: Partial<Reglages>): Promise<void> {
 
 /** Remplit un trimestre de séances et un mois de suivi, pour essayer les écrans avec du contenu. */
 export async function chargerDemonstration(): Promise<void> {
+  // Le programme de départ, jamais commencé, ferait doublon avec les séances d'essai.
+  if (!historique.value.length) for (const m of modeles.value) if (m.id.startsWith('prog-')) await db.effacerModele(m.id);
   for (const m of MODELES_DE_DEPART) await db.ecrireModele(m);
   for (const s of historiqueDeDemonstration()) await db.ecrireSeance(s);
   const demo = suiviDeDemonstration(Date.now());
@@ -321,7 +323,7 @@ export async function chargerDemonstration(): Promise<void> {
   for (const r of demo.repas) await db.ecrireRepas(r);
   for (const e of demo.journal) await db.ecrireJournal(e);
   for (const m of demo.mesures) await db.ecrireMesure(m);
-  if (!profil.value) await db.ecrireProfil(demo.profil);
+  await db.ecrireProfil({ ...demo.profil, ...profil.value });
   await Promise.all([relireModeles(), relireHistorique(), relireMesures(), relireSuivi()]);
 }
 

@@ -140,20 +140,20 @@ export const minuteDuJour = (d: number): number => {
   return x.getHours() * 60 + x.getMinutes();
 };
 
-/** 412 → « 6 h 52 ». */
+/** 412 → « 6 h 52 ». Espaces insécables : un « h » ne passe jamais seul à la ligne. */
 export function heures(minutes: number): string {
   const t = Math.round(Math.abs(minutes));
   const h = Math.floor(t / 60);
   const m = t % 60;
-  if (h === 0) return `${m} min`;
-  return m === 0 ? `${h} h` : `${h} h ${String(m).padStart(2, '0')}`;
+  if (h === 0) return `${m}\u00a0min`;
+  return m === 0 ? `${h}\u00a0h` : `${h}\u00a0h\u00a0${String(m).padStart(2, '0')}`;
 }
 
 /** Une heure d'horloge : 1395 → « 23 h 15 ». */
 export function horloge(minutes: number): string {
   const t = ((Math.round(minutes) % 1440) + 1440) % 1440;
   const m = t % 60;
-  return m === 0 ? `${Math.floor(t / 60)} h` : `${Math.floor(t / 60)} h ${String(m).padStart(2, '0')}`;
+  return m === 0 ? `${Math.floor(t / 60)}\u00a0h` : `${Math.floor(t / 60)}\u00a0h\u00a0${String(m).padStart(2, '0')}`;
 }
 
 export const moyenne = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;

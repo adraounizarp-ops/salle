@@ -18,6 +18,9 @@ const versChemin = (url: string) => {
 
 export const chemin = signal(versChemin(location.pathname));
 
+/** Combien d'écrans de l'app sont derrière nous. Gardé par le navigateur, il survit au rechargement. */
+const profondeur = () => (history.state as { n?: number } | null)?.n ?? 0;
+
 addEventListener('popstate', () => {
   chemin.value = versChemin(location.pathname);
 });
@@ -25,7 +28,7 @@ addEventListener('popstate', () => {
 /** Empile un écran. Le retour ramène au précédent. */
 export function aller(vers: string) {
   if (vers === chemin.value) return;
-  history.pushState(null, '', BASE + vers);
+  history.pushState({ n: profondeur() + 1 }, '', BASE + vers);
   chemin.value = vers;
   scrollTo(0, 0);
 }
@@ -36,7 +39,7 @@ export function aller(vers: string) {
  */
 export function allerOnglet(vers: string) {
   if (vers === chemin.value) return;
-  history.replaceState(null, '', BASE + vers);
+  history.replaceState({ n: profondeur() }, '', BASE + vers);
   chemin.value = vers;
   scrollTo(0, 0);
 }
@@ -47,13 +50,15 @@ export function allerOnglet(vers: string) {
  * n'existe plus.
  */
 export function remplacer(vers: string) {
-  history.replaceState(null, '', BASE + vers);
+  history.replaceState({ n: profondeur() }, '', BASE + vers);
   chemin.value = vers;
   scrollTo(0, 0);
 }
 
+/** Ouvert directement sur un écran de second niveau, « retour » mène à son onglet au lieu de quitter l'app. */
 export function retour() {
-  history.back();
+  if (profondeur() > 0) history.back();
+  else remplacer(ongletDe() === chemin.value ? '/' : ongletDe());
 }
 
 /** `/seances/12` contre `/seances/:id` → `{ id: '12' }`, ou null. */

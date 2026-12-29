@@ -17,6 +17,7 @@ interface Props {
   historique: SeanceFaite[];
   onOuvrir: (s: SeanceFaite) => void;
   onDemarrer: () => void;
+  onRetour: () => void;
 }
 
 /** Les séances groupées par mois, du plus récent au plus ancien. */
@@ -35,17 +36,18 @@ function parMois(historique: readonly SeanceFaite[]) {
 
 /** L'écart avec l'exécution précédente du même modèle. */
 function ecartAvecPrecedente(historique: readonly SeanceFaite[], s: SeanceFaite): number | null {
+  if (s.version || s.modeleId === null) return null;
   const memes = historique
-    .filter((x) => x.modeleId === s.modeleId && x.date < s.date)
+    .filter((x) => !x.version && x.modeleId === s.modeleId && x.date < s.date)
     .sort((a, b) => b.date - a.date);
   if (memes.length === 0) return null;
   return tonnageSeance(s) - tonnageSeance(memes[0]);
 }
 
-export function Historique({ historique, onOuvrir, onDemarrer }: Props) {
+export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props) {
   if (historique.length === 0) {
     return (
-      <Ecran titre="Historique">
+      <Ecran titre="Historique" onRetour={onRetour}>
         <div class="vide">
           <p class="vide__titre">Aucune séance enregistrée</p>
           <p class="vide__texte">
@@ -72,6 +74,7 @@ export function Historique({ historique, onOuvrir, onDemarrer }: Props) {
 
   return (
     <Ecran
+      onRetour={onRetour}
       titre="Historique"
       sous={`${historique.length} séances · ${formatNombre(total)} kg au total`}
     >

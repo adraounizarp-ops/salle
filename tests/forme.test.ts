@@ -56,8 +56,8 @@ describe('muscles, sommeil, stress', () => {
   it('dette et heure du coucher', () => {
     expect(dette([auj({ sommeil: 420 }), { id: decaler(ID, -1), sommeil: 510, recuLe: 0 }], 480, ID)).toEqual({ minutes: 30, nuits: 2 });
     const c = heureDuCoucher(profil);
-    expect(horloge(c.coucher)).toBe('22 h 45');
-    expect(horloge(c.dernierCafe)).toBe('14 h');
+    expect(horloge(c.coucher)).toBe('22\u00a0h\u00a045');
+    expect(horloge(c.dernierCafe)).toBe('14\u00a0h');
   });
   it('l’effort n’est pas du stress', () => {
     const c = courbeStress(auj({ poulsRepos: 60, pouls: [[600, 60], [605, 84], [900, 170]] }), { ...profil, anneeNaissance: 1996 }, undefined, 2026);

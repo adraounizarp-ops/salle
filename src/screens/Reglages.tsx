@@ -78,7 +78,7 @@ export function Reglages({
       if (bilan.mesures > 0) {
         morceaux.push(`${bilan.mesures} ${pluriel(bilan.mesures, 'relevé')}`);
       }
-      setMessage({ ton: 'ok', texte: `${morceaux.join(', ')} — restaurés.` });
+      setMessage({ ton: 'ok', texte: `Restauré : ${morceaux.join(', ')}.` });
     } catch (erreur) {
       setMessage({ ton: 'erreur', texte: (erreur as Error).message });
     }
@@ -157,7 +157,7 @@ export function Reglages({
             <span class="bascule__texte">
               <span class="bascule__nom">Son en fin de repos</span>
               <span class="bascule__note">
-                Coupé par le bouton silencieux de l'iPhone — iOS n'autorise pas la vibration.
+                Coupé par le bouton silencieux de l'iPhone. Safari ne permet pas la vibration.
               </span>
             </span>
             <input
@@ -180,8 +180,8 @@ export function Reglages({
       <Section titre="Sauvegarde">
         <div class="carte">
           <p class="prose">
-            Les données vivent dans l'app installée. Supprimer l'icône de l'écran d'accueil efface
-            l'historique — l'export est le seul filet.
+            Tes séances, tes repas et tes données de santé sont dans ce téléphone, nulle part
+            ailleurs. Supprimer l'icône de l'écran d'accueil efface tout, sauf ce que tu as exporté.
           </p>
           <p class="prose prose--note">
             {reglages.dernierExport
@@ -212,12 +212,11 @@ export function Reglages({
           />
 
           <p class="prose prose--note">
-            L'import remplace tout le contenu. Fusionner deux historiques inventerait des séances en
-            double, ce qui fausserait chaque comparaison de tonnage.
+            Importer remplace tout ce qu'il y a dans l'app.
           </p>
           <p class="prose prose--note">
-            Les photos de suivi voyagent dans le fichier, réduites : compte une centaine de
-            kilo-octets par relevé qui en porte une.
+            Tes photos sont dans le fichier. Il contient aussi tes données de santé : garde-le dans
+            un endroit à toi.
           </p>
 
           {message && (
@@ -234,11 +233,11 @@ export function Reglages({
             Tonnage = somme des <strong>répétitions × charge</strong> sur les séries de travail.
           </p>
           <ul class="regles">
-            <li>L'échauffement est enregistré, marqué W, et exclu.</li>
+            <li>L'échauffement est enregistré, mais ne compte pas.</li>
             <li>Le poids du corps est exclu : sur une traction lestée, seul le lest compte en kilos.</li>
             <li>
-              Un exercice au poids du corps, en durée ou en distance ne produit pas de tonnage — il
-              compte en répétitions et en séries dures.
+              Un exercice au poids du corps, en durée ou en distance n'a pas de tonnage. Il compte en
+              répétitions et en séries dures.
             </li>
           </ul>
         </div>
@@ -249,15 +248,15 @@ export function Reglages({
           {nombreSeances === 0 && (
             <>
               <p class="prose">
-                Pour voir les écrans avec du contenu, tu peux verser un trimestre de séances
-                fictives. À effacer avant de commencer pour de vrai.
+                Pour voir l'app remplie : trois mois de séances et un mois de nuits et de repas inventés.
+                Efface-les avant de commencer pour de vrai.
               </p>
               <button
                 type="button"
                 class="bouton bouton--fantome bouton--plein reglages__espace"
                 onClick={() => void onDemonstration()}
               >
-                Charger un jeu de démonstration
+                Charger des données d'essai
               </button>
             </>
           )}
@@ -278,8 +277,8 @@ export function Reglages({
           titre="Tout effacer ?"
           texte={
             nombreSeances > 0
-              ? `${nombreSeances} ${pluriel(nombreSeances, 'séance')}, tes relevés du corps et tes modèles disparaissent, et l'app revient aux trois séances de départ. Exporte d'abord si tu veux les garder.`
-              : "L'app revient aux trois séances de départ."
+              ? `${nombreSeances} ${pluriel(nombreSeances, 'séance')}, tes repas, tes nuits, tes mesures et tes modèles disparaissent. Exporte d'abord si tu veux les garder.`
+              : 'Tes repas, tes nuits, tes mesures et ton profil disparaissent.'
           }
           action="Tout effacer"
           icone="corbeille"
@@ -299,8 +298,13 @@ export function Reglages({
             CC BY-SA 4.0. Elles ont été optimisées et recolorées pour suivre le thème.
           </p>
           <p class="prose">
+            Aliments : <strong>Anses. 2025. Table de composition nutritionnelle des aliments Ciqual</strong>,
+            Licence Ouverte. Produits scannés : <strong>Open Food Facts</strong>, licence ODbL. Seul le
+            numéro du code-barres leur est envoyé.
+          </p>
+          <p class="prose">
             Polices <strong>Geist</strong> et <strong>Geist Mono</strong>, SIL Open Font License 1.1.
-            Icônes <strong>Lucide</strong>, licence ISC.
+            Icônes <strong>Lucide</strong>, licence ISC. Lecture des codes-barres <strong>zxing-wasm</strong>, licence MIT.
           </p>
         </div>
       </Section>

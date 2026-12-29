@@ -14,22 +14,22 @@ function hasard(graine: number) {
 }
 
 const PLATS: { nom: string; h: number; portions: Portion[] }[] = [
-  { nom: 'Skyr, flocons, banane', h: 8, portions: [
+  { nom: 'Petit-déjeuner', h: 8, portions: [
     { nom: 'Skyr nature', grammes: 200, kcal: 120, p: 20, g: 8, l: 0.4, source: 'main' },
     { nom: "Flocons d'avoine", grammes: 50, kcal: 185, p: 5.7, g: 28.9, l: 3.9, source: 'ciqual' },
     { nom: 'Banane', grammes: 120, kcal: 106, p: 1.3, g: 23.6, l: 0.4, source: 'ciqual' },
   ] },
-  { nom: 'Poulet, riz, courgettes', h: 12.75, portions: [
+  { nom: 'Déjeuner', h: 12.75, portions: [
     { nom: 'Poulet, filet', grammes: 160, kcal: 210, p: 42, g: 0, l: 4, source: 'ciqual' },
     { nom: 'Riz blanc, cuit', grammes: 220, kcal: 341, p: 7.3, g: 73, l: 1.5, source: 'ciqual' },
     { nom: 'Courgettes et huile', grammes: 200, kcal: 130, p: 2.4, g: 4, l: 10, source: 'main' },
   ] },
-  { nom: 'Saumon, pommes de terre', h: 20, portions: [
+  { nom: 'Dîner', h: 20, portions: [
     { nom: 'Saumon, cuit', grammes: 140, kcal: 290, p: 31, g: 0, l: 18, source: 'ciqual' },
     { nom: 'Pommes de terre, vapeur', grammes: 300, kcal: 240, p: 5.4, g: 50, l: 0.6, source: 'ciqual' },
     { nom: 'Brocolis', grammes: 200, kcal: 58, p: 4.8, g: 5.6, l: 1, source: 'ciqual' },
   ] },
-  { nom: 'Shaker et tartine', h: 16.5, portions: [
+  { nom: 'Collation', h: 16.5, portions: [
     { nom: 'Whey', grammes: 30, kcal: 118, p: 24, g: 2, l: 1.8, source: 'main' },
     { nom: 'Pain complet, beurre de cacahuète', grammes: 75, kcal: 245, p: 9, g: 28, l: 11, source: 'main' },
   ] },
@@ -83,7 +83,7 @@ export function suiviDeDemonstration(maintenant: number): { jours: Jour[]; repas
     const faites = HABITUDES_DE_DEPART.filter((n) => ({ 'Café après 16 h': h() < 0.35, 'Jeu vidéo le soir': h() < 0.4, 'Sport le soir': h() < 0.4, Alcool: h() < 0.12, 'Écran au lit': h() < 0.5, 'Dîner après 21 h': h() < 0.2 })[n]);
     veille = faites;
     const cafes = [8.2, 13.6].concat(faites.includes('Café après 16 h') ? [16.6] : []).map((x) => minuit + x * HEURE).filter((x) => x < maintenant);
-    journal.push({ id, cafes, eau: Math.min(225, Math.round((25 * fin) / 200) * 1), ...(i > 0 ? { habitudes: faites, repondu: true } : {}) });
+    journal.push({ id, cafes, eau: Math.min(225, Math.floor(fin / 180) * 25), ...(i > 0 ? { habitudes: faites, repondu: true } : {}) });
 
     for (const p of PLATS) {
       const date = minuit + p.h * HEURE + Math.round(h() * 30) * MINUTE;

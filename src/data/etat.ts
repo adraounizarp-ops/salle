@@ -84,7 +84,8 @@ const poulsHabituel = computed(() => {
 });
 export const stressDuJour = computed(() => courbeStress(jourCourant.value, profilActif.value, poulsHabituel.value, new Date(maintenant.value).getFullYear()).filter((p) => p.minute >= profilActif.value.lever - 30));
 export const energieDuJour = computed(() => {
-  if (!laForme.value) return [];
+  // Avant le lever, la journée n'a pas commencé.
+  if (!laForme.value || minuteDuJour(maintenant.value) < profilActif.value.lever) return [];
   return courbeEnergie(laForme.value.score, profilActif.value.lever, minuteDuJour(maintenant.value), stressDuJour.value, seancesDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: seriesSeance(s) })));
 });
 

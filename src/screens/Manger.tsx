@@ -1,0 +1,214 @@
+import { useState } from 'preact/hooks';
+import { aller, remplacer } from '../app/routeur';
+import { aujourdhui, maintenant, mesBesoins, profilActif } from '../data/etat';
+import { heureDuCoucher } from '../data/forme';
+import { enregistrerRepas, journalDu, majJournal, repas } from '../data/magasin';
+import { ajouter, retirer } from '../data/manger';
+import { formatNombre } from '../data/metriques';
+import { doser, duJour, habituels, totaux } from '../data/nutrition';
+import { dateLongue } from '../data/selection';
+import { decaler, horloge, midi, minuteDuJour, type Repas } from '../data/suivi';
+import { annoncer } from '../ui/Annonce';
+import { BarreChargee } from '../ui/BarreChargee';
+import { Ecran, Section } from '../ui/Ecran';
+import { Feuille } from '../ui/Feuille';
+import { Icone } from '../ui/Icone';
+import '../ui/blocs.css';
+import './manger.css';
+
+export const kcalDe = (r: { portions: { kcal: number }[] }) => r.portions.reduce((t, x) => t + x.kcal, 0);
+const court = (nom: string) => nom.split(/,| \(/)[0];
+export const resumePortions = (p: { nom: string }[]) => p.map((x) => court(x.nom)).join(', ');
+
+export function Manger({ jour }: { jour: string }) {
+  const [ouvert, setOuvert] = useState<string | null>(null);
+  const [tous, setTous] = useState(false);
+  const auj = aujourdhui.value;
+  const b = mesBesoins.value;
+  const du = duJour(repas.value, jour);
+  const t = totaux(du.flatMap((r) => r.portions));
+  const tousHabituels = habituels(repas.value.filter((r) => r.jour !== jour), jour === auj ? maintenant.value : midi(jour), 12);
+  const h = tous ? tousHabituels : tousHabituels.slice(0, 4);
+  const e = journalDu(jour);
+  const cafes = e.cafes ?? [];
+  const { dernierCafe } = heureDuCoucher(profilActif.value);
+  const tardif = cafes.map(minuteDuJour).filter((m) => m > dernierCafe).at(-1);
+  const titre = jour === auj ? 'Aujourd’hui' : jour === decaler(auj, -1) ? 'Hier' : dateLongue(new Date(midi(jour)));
+  const vers = (id: string) => remplacer(id === auj ? '/manger' : `/manger/jour/${id}`);
+  const r = du.find((x) => x.id === ouvert);
+
+  return (
+    <Ecran
+      titre={titre}
+      action={
+        <div class="jours">
+          <button type="button" class="bouton-rond" onClick={() => vers(decaler(jour, -1))} aria-label="Jour d'avant"><Icone nom="chevron-gauche" taille={20} /></button>
+          <button type="button" class="bouton-rond" disabled={jour >= auj} onClick={() => vers(decaler(jour, 1))} aria-label="Jour d'après"><Icone nom="chevron-droit" taille={20} /></button>
+        </div>
+      }
+    >
+      <div class="pile">
+        <div class="bloc">
+          {b ? (
+            <div class="grand grand--moyen">
+              <span class={t.kcal > b.kcal ? 'bas' : ''}>{formatNombre(Math.abs(b.kcal - t.kcal))}</span>
+              <span class="grand__unite">kcal {t.kcal > b.kcal ? 'au-dessus' : 'à manger'}</span>
+            </div>
+          ) : (
+            <div class="grand grand--moyen">{formatNombre(t.kcal)}<span class="grand__unite">kcal mangées</span></div>
+          )}
+          <div class="espace">
+            <BarreChargee troncons={du.map((x) => ({ id: x.id, libelle: x.nom, tonnage: kcalDe(x) }))} reference={b?.kcal} unite="kcal" />
+          </div>
+          {b ? (
+            <>
+              {t.kcal > 0 && <p class="texte espace">{formatNombre(t.kcal)} mangées, à {formatNombre(t.marge)} près, sur {formatNombre(b.kcal)}.</p>}
+              <div class="macros">
+                <Macro nom="Protéines" valeur={t.p} cible={b.p} />
+                <Macro nom="Glucides" valeur={t.g} cible={b.g} />
+                <Macro nom="Lipides" valeur={t.l} cible={b.l} />
+              </div>
+              {t.incomplet && <p class="gris">Un aliment n'a pas toutes ses valeurs : les macros sont un minimum.</p>}
+              <details>
+                <summary class="lien">D'où vient {formatNombre(b.kcal)} ?</summary>
+                <p class="texte">{b.origine}, soit {formatNombre(b.depense)} kcal dépensées par jour. {b.ajustement === 0 ? 'Ton objectif : rester en forme, donc rien à ajouter.' : b.ajustement > 0 ? `Ton objectif : prendre du muscle, donc ${Math.round(b.ajustement * 100)} % de plus.` : `Ton objectif : perdre du gras, donc ${Math.round(-b.ajustement * 100)} % de moins.`} La dépense au repos est une formule : elle tombe à 10 % près chez la plupart des gens, pas chez tous. Si ton poids ne bouge pas comme prévu en 3 semaines, c'est lui qui a raison.</p>
+              </details>
+            </>
+          ) : (
+            <>
+              <p class="texte espace">Pour connaître ton besoin, il manque ta taille, ton poids ou ton année de naissance.</p>
+              <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => aller('/profil')}>Compléter mon profil</button>
+            </>
+          )}
+        </div>
+
+        <button type="button" class="champ__saisie faux-champ" onClick={() => aller(`/manger/ajouter/${jour}`)}>
+          <Icone nom="recherche" taille={18} /> Chercher un aliment
+        </button>
+        <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => aller(`/manger/scanner/${jour}`)}>
+          <Icone nom="code-barres" taille={18} /> Scanner un code-barres
+        </button>
+      </div>
+
+      {h.length > 0 && (
+        <Section titre="Comme d'habitude">
+          <ul class="bloc bloc--lignes">
+            {h.map((x) => (
+              <li key={x.cle}>
+                <button type="button" class="ligne" onClick={async () => { const annuler = await ajouter(jour, x.nom, x.portions); annoncer(`${x.nom} ajouté, ${formatNombre(kcalDe(x))} kcal`, annuler); }}>
+                  <span class="ligne__texte">
+                    <span class="ligne__nom">{resumePortions(x.portions)}</span>
+                    <span class="ligne__detail">{x.nom}, {formatNombre(kcalDe(x))} kcal</span>
+                  </span>
+                  <Icone nom="plus" taille={20} />
+                </button>
+              </li>
+            ))}
+            {!tous && tousHabituels.length > 4 && (
+              <li><button type="button" class="ligne" onClick={() => setTous(true)}><span class="ligne__texte gris">Voir {tousHabituels.length - 4} autres</span></button></li>
+            )}
+          </ul>
+        </Section>
+      )}
+
+      <Section titre="Repas notés">
+        {du.length === 0 ? (
+          <p class="texte">{jour === auj ? 'Rien pour l’instant.' : 'Rien de noté ce jour-là.'} {h.length === 0 && 'Chaque repas noté te sera reproposé les jours suivants, en un geste.'}</p>
+        ) : (
+          <ul class="bloc bloc--lignes">
+            {du.map((x) => (
+              <li key={x.id}>
+                <button type="button" class="ligne" onClick={() => setOuvert(x.id)}>
+                  <span class="ligne__texte">
+                    <span class="ligne__nom">{x.nom}</span>
+                    <span class="ligne__detail">{resumePortions(x.portions)}</span>
+                  </span>
+                  <span class="ligne__valeur">{formatNombre(kcalDe(x))}<span class="gris">kcal</span></span>
+                  <Icone nom="chevron-droit" taille={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
+
+      <Section titre="Eau et café">
+        <div class="bloc bloc--lignes">
+          <Compteur nom="Eau" valeur={`${((e.eau ?? 0) / 100).toLocaleString('fr-FR')} L`} detail="Un verre, 25 cl" onMoins={e.eau ? () => void majJournal(jour, { eau: Math.max(0, (e.eau ?? 0) - 25) }) : undefined} onPlus={() => void majJournal(jour, { eau: Math.min(1000, (e.eau ?? 0) + 25) })} />
+          <Compteur
+            nom="Café"
+            valeur={String(cafes.length)}
+            detail={tardif !== undefined ? `À ${horloge(tardif)}, après ta limite de ${horloge(dernierCafe)}` : cafes.length && jour === auj ? `Dernier à ${horloge(minuteDuJour(cafes.at(-1)!))}, limite ${horloge(dernierCafe)}` : `Limite ${horloge(dernierCafe)} pour ton coucher`}
+            alerte={tardif !== undefined}
+            onMoins={cafes.length ? () => void majJournal(jour, { cafes: cafes.slice(0, -1) }) : undefined}
+            onPlus={() => void majJournal(jour, { cafes: [...cafes, jour === auj ? Date.now() : midi(jour) - 3 * 3_600_000].sort((a, z) => a - z).slice(0, 20) })}
+          />
+        </div>
+      </Section>
+
+      {r && <DetailRepas r={r} onFermer={() => setOuvert(null)} />}
+    </Ecran>
+  );
+}
+
+/** Le trait blanc est la cible. Dépasser se lit, sans être une faute ni une réussite. */
+function Macro({ nom, valeur, cible }: { nom: string; valeur: number; cible: number }) {
+  const echelle = Math.max(cible, valeur) * 1.1 || 1;
+  return (
+    <div class="macro">
+      <span class="macro__nom">{nom}</span>
+      <span class="macro__valeur donnee">{Math.round(valeur)}<span class="gris"> / {cible} g</span></span>
+      <span class="macro__piste"><span style={{ width: `${(valeur / echelle) * 100}%` }} /><i style={{ left: `${(cible / echelle) * 100}%` }} /></span>
+    </div>
+  );
+}
+
+function Compteur({ nom, valeur, detail, alerte, onMoins, onPlus }: { nom: string; valeur: string; detail: string; alerte?: boolean; onMoins?: () => void; onPlus: () => void }) {
+  return (
+    <div class="ligne">
+      <span class="ligne__texte"><span class="ligne__nom">{nom}</span><span class={`ligne__detail ${alerte ? 'bas' : ''}`}>{detail}</span></span>
+      <button type="button" class="bouton-rond" disabled={!onMoins} onClick={onMoins} aria-label={`Enlever : ${nom}`}><Icone nom="moins" taille={18} /></button>
+      <span class="compteur__valeur donnee">{valeur}</span>
+      <button type="button" class="bouton-rond" onClick={onPlus} aria-label={`Ajouter : ${nom}`}><Icone nom="plus" taille={18} /></button>
+    </div>
+  );
+}
+
+function DetailRepas({ r, onFermer }: { r: Repas; onFermer: () => void }) {
+  const [grammes, setGrammes] = useState<string[]>(r.portions.map((p) => String(p.grammes)));
+  const lus = grammes.map((g) => Number(g.replace(',', '.')));
+  const valide = lus.every((g) => Number.isFinite(g) && g > 0 && g <= 5000);
+  const apres = r.portions.map((p, i) => (valide && lus[i] !== p.grammes ? doser(p, lus[i]) : p));
+  const change = apres.some((p, i) => p !== r.portions[i]);
+  const t = totaux(apres);
+
+  return (
+    <Feuille
+      titre={r.nom}
+      sous={`${formatNombre(t.kcal)} kcal, ${Math.round(t.p)} g de protéines`}
+      onFermer={onFermer}
+      pied={
+        <>
+          {change && <button type="button" class="bouton bouton--vert bouton--plein" onClick={async () => { await enregistrerRepas({ ...r, portions: apres }); annoncer('Repas corrigé', () => void enregistrerRepas(r)); onFermer(); }}>Enregistrer</button>}
+          <button type="button" class="bouton bouton--corail bouton--plein" onClick={async () => { const annuler = await retirer(r); annoncer(`${r.nom} supprimé`, annuler); onFermer(); }}>Supprimer ce repas</button>
+        </>
+      }
+    >
+      <ul>
+        {r.portions.map((p, i) => (
+          <li key={i}>
+            <div class="ligne">
+              <span class="ligne__texte"><span class="ligne__nom">{p.nom}</span><span class="ligne__detail">{formatNombre(apres[i].kcal)} kcal</span></span>
+              {p.source === 'main' ? null : (
+                <label class="grammes"><input class="champ__saisie donnee" inputMode="decimal" value={grammes[i]} aria-label={`Grammes de ${p.nom}`} onInput={(e) => setGrammes(grammes.map((g, k) => (k === i ? (e.target as HTMLInputElement).value : g)))} /> g</label>
+              )}
+              <button type="button" class="apres__retirer pressable" aria-label={`Retirer ${p.nom}`} onClick={async () => { const annuler = await retirer(r, i); annoncer(`${court(p.nom)} retiré`, annuler); onFermer(); }}><Icone nom="croix" taille={18} /></button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {!valide && <p class="erreur" role="alert">Entre 1 et 5 000 grammes.</p>}
+    </Feuille>
+  );
+}
+

@@ -77,7 +77,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
                   <Illustration slug={l.slug} nom={f.nomFr} taille={44} />
                   <span class="ligne__texte">
                     <span class="ligne__nom">{f.nomFr}</span>
-                    <span class="ligne__detail">{l.raison}</span>
+                    <span class="ligne__detail">{l.sens === 'neuf' ? f.muscle : l.raison}</span>
                   </span>
                   <span class="ligne__valeur">
                     {enCharge ? (l.charge > 0 ? `${formatCharge(l.charge)} kg` : 'à trouver') : `${l.vise} ${enSecondes(f.type) ? 's' : 'reps'}`}

@@ -61,7 +61,7 @@ describe('bilan et habitudes', () => {
     const h = [s(28, 60, [8, 8, 8]), s(20, 60, [8, 7, 7]), s(13, 60, [7, 7, 7]), s(6, 60, [8, 7, 7])];
     expect(bloque(h, 'bench-press')).toBe(true);
     expect(bloque([...h, s(1, 65, [8, 8, 8])], 'bench-press')).toBe(false);
-    expect(bilan(h, MODELES_DE_DEPART, 3, M).constats.some((c) => c.detail.includes('Trois séances sans progrès'))).toBe(true);
+    expect(bilan(h, MODELES_DE_DEPART, 3, M).constats.some((c) => c.detail.includes('3 séances sans progrès'))).toBe(true);
   });
   it('sans séance, ne prétend rien', () => {
     expect(bilan([], MODELES_DE_DEPART, 3, M).titre).toBe('Pas encore de séance à analyser');

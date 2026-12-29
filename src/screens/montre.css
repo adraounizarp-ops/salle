@@ -1,0 +1,61 @@
+/* Le guide du raccourci et les lignes refusées. */
+
+.etapes {
+  display: grid;
+  gap: 12px;
+  counter-reset: etape;
+  color: var(--gris);
+}
+
+.etapes li {
+  position: relative;
+  padding-left: 30px;
+  counter-increment: etape;
+}
+
+.etapes li::before {
+  content: counter(etape);
+  position: absolute;
+  left: 0;
+  font-weight: 600;
+  color: var(--blanc);
+}
+
+.etapes strong {
+  font-weight: 600;
+  color: var(--blanc);
+}
+
+.recettes li {
+  display: grid;
+  gap: 4px;
+  padding-block: 10px;
+  border-top: 1px solid var(--trait);
+  font-size: var(--t-menu);
+}
+
+.recettes li:first-child {
+  border-top: 0;
+}
+
+.recettes code,
+.lignes-refusees code {
+  font-family: var(--police-donnees);
+  font-size: var(--t-menu);
+  color: var(--gris);
+  overflow-wrap: anywhere;
+}
+
+.lignes-refusees {
+  display: grid;
+  gap: 8px;
+}
+
+.lignes-refusees li {
+  display: grid;
+}
+
+.gris > svg {
+  display: inline-block !important;
+  vertical-align: -3px;
+}

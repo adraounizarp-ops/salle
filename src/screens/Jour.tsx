@@ -1,0 +1,138 @@
+import { aller, allerOnglet } from '../app/routeur';
+import { aujourdhui, energieDuJour, jourCourant, laForme, mange, maintenant, mesBesoins, modeleChoisi, niveauHabituel, profilActif, proposition, repasDuJour, seancesDuJour, stressDuJour, versionConseillee } from '../data/etat';
+import { NUITS_REPERE, heureDuCoucher } from '../data/forme';
+import { enCours, exportDepasse, journalDu, jours } from '../data/magasin';
+import { formatNombre } from '../data/metriques';
+import { dateLongue, seriesSeance, tonnageSeance } from '../data/selection';
+import { motStress } from '../data/stress';
+import { heures, horloge, minuteDuJour, moyenne } from '../data/suivi';
+import { BarreChargee } from '../ui/BarreChargee';
+import { Ecran } from '../ui/Ecran';
+import { Icone } from '../ui/Icone';
+import { BarreForme } from './Forme';
+import '../ui/blocs.css';
+
+/** Un écart plus petit que la marge n'est pas un écart. */
+const comparer = (score: number, marge: number, habitude: number | null) =>
+  habitude === null ? '' : Math.abs(score - habitude) <= marge ? 'Comme d’habitude.' : score > habitude ? 'Mieux que d’habitude.' : 'Moins que d’habitude.';
+
+/** Où j'en suis, et la seule chose à faire maintenant. */
+export function Jour() {
+  const f = laForme.value;
+  const j = jourCourant.value;
+  const p = proposition(versionConseillee.value);
+  const courante = enCours.value;
+  const faites = seancesDuJour.value;
+  const b = mesBesoins.value;
+  const m = mange.value;
+  const { coucher, dernierCafe } = heureDuCoucher(profilActif.value);
+  const cafeTardif = (journalDu(aujourdhui.value).cafes ?? []).map(minuteDuJour).filter((x) => x > dernierCafe).at(-1);
+  const stress = stressDuJour.value.length ? Math.round(moyenne(stressDuJour.value.map((s) => s.stress))) : null;
+  const energie = energieDuJour.value.at(-1);
+  const nuits = jours.value.filter((x) => x.sommeil !== undefined).length;
+  const titre = dateLongue(new Date(maintenant.value));
+
+  return (
+    <Ecran titre={titre[0].toUpperCase() + titre.slice(1)}>
+      <div class="pile">
+        {f ? (
+          <button type="button" class="bloc bloc--geste" onClick={() => aller('/forme')}>
+            <div class="bloc__tete">
+              <span class="bloc__titre">Forme</span>
+              <span class="gris">Voir le calcul</span>
+            </div>
+            <div class="grand">
+              {f.score}
+              <span class="grand__unite">± {f.marge} sur 100. {comparer(f.score, f.marge, niveauHabituel.value)}</span>
+            </div>
+            <div class="espace"><BarreForme forme={f} habitude={niveauHabituel.value} /></div>
+          </button>
+        ) : (
+          <div class="bloc">
+            <h2 class="bloc__titre">Ta nuit n'est pas encore là</h2>
+            <p class="texte">
+              {nuits === 0
+                ? `Ta forme se calcule avec ta nuit, puis avec ton habitude dès ${NUITS_REPERE} nuits reçues.`
+                : 'Récupère-la depuis ta montre, ou note juste sa durée.'}
+            </p>
+            <div class="deux espace">
+              <button type="button" class="bouton bouton--fantome" onClick={() => aller('/montre')}>Ma montre</button>
+              <button type="button" class="bouton bouton--fantome" onClick={() => aller('/sommeil/noter')}>À la main</button>
+            </div>
+          </div>
+        )}
+
+        <div class="bloc">
+          {courante ? (
+            <>
+              <h2 class="bloc__titre">{courante.nom} est en cours</h2>
+              <p class="texte">{courante.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0)} séries faites. Rien n'est perdu.</p>
+              <button type="button" class="bouton bouton--vert bouton--plein espace" onClick={() => aller('/execution')}>Reprendre</button>
+            </>
+          ) : faites.length ? (
+            <>
+              <h2 class="bloc__titre">{faites.at(-1)!.nom}, c'est fait</h2>
+              <p class="texte">{seriesSeance(faites.at(-1)!)} séries, {formatNombre(tonnageSeance(faites.at(-1)!))} kg. Laisse tes muscles récupérer.</p>
+              <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => aller(`/historique/${faites.at(-1)!.id}`)}>Ce que ça change</button>
+            </>
+          ) : p ? (
+            <>
+              <div class="bloc__tete">
+                <h2 class="bloc__titre">{p.modele.nom}{p.version === 'legere' ? ', version légère' : ''}</h2>
+                <span class="gris">{p.minutes} min</span>
+              </div>
+              <p class="texte">{p.raison}</p>
+              <button type="button" class="bouton bouton--vert bouton--plein espace" onClick={() => { modeleChoisi.value = null; allerOnglet('/seance'); }}>Voir la séance</button>
+            </>
+          ) : (
+            <>
+              <h2 class="bloc__titre">Aucune séance prête</h2>
+              <button type="button" class="bouton bouton--vert bouton--plein espace" onClick={() => aller('/seances/nouvelle')}>Créer une séance</button>
+            </>
+          )}
+        </div>
+
+        <button type="button" class="bloc bloc--geste" onClick={() => allerOnglet('/manger')}>
+          <div class="bloc__tete">
+            <span class="bloc__titre">Calories</span>
+            <span class="ligne__valeur">
+              {b ? (m.kcal <= b.kcal ? `${formatNombre(b.kcal - m.kcal)} kcal à manger` : `${formatNombre(m.kcal - b.kcal)} kcal au-dessus`) : `${formatNombre(m.kcal)} kcal`}
+            </span>
+          </div>
+          <BarreChargee
+            troncons={repasDuJour.value.map((r) => ({ id: r.id, libelle: r.nom, tonnage: r.portions.reduce((t, x) => t + x.kcal, 0) }))}
+            reference={b?.kcal}
+            unite="kcal"
+          />
+          <p class="gris espace">{repasDuJour.value.length ? repasDuJour.value.map((r) => r.nom).join(', ') : 'Aucun repas noté aujourd’hui'}</p>
+        </button>
+
+        <div class="bloc bloc--lignes">
+          <Rangee nom="Sommeil" valeur={j?.sommeil !== undefined ? heures(j.sommeil) : 'à noter'} detail={cafeTardif !== undefined ? `Café à ${horloge(cafeTardif)} : ta limite était ${horloge(dernierCafe)}` : `Ce soir, au lit à ${horloge(coucher)}`} alerte={cafeTardif !== undefined} onOuvrir={() => aller('/sommeil')} />
+          <Rangee nom="Stress et énergie" valeur={stress !== null ? motStress(stress) : energie ? `${energie.energie} sur 100` : undefined} detail={stress !== null ? `Stress moyen ${stress}${energie ? `, énergie ${energie.energie}` : ''} sur 100` : energie ? 'Énergie estimée. Le stress attend ton pouls' : 'Se calcule avec le pouls de la journée'} onOuvrir={() => aller('/stress')} />
+          {Boolean(j?.pas) && <Rangee nom="Activité" valeur={`${formatNombre(j!.pas!)} pas`} detail={j!.actif ? `${formatNombre(j!.actif)} kcal dépensées en bougeant` : 'Mesuré par ta montre'} onOuvrir={() => aller('/montre')} />}
+        </div>
+
+        {exportDepasse() && (
+          <button type="button" class="bloc bloc--geste" onClick={() => aller('/reglages')}>
+            <span class="bloc__titre">Sauvegarde ton carnet</span>
+            <p class="gris">Tes données ne vivent que dans ce téléphone. Un fichier par mois suffit.</p>
+          </button>
+        )}
+      </div>
+    </Ecran>
+  );
+}
+
+export function Rangee({ nom, detail, valeur, alerte, onOuvrir }: { nom: string; detail?: string; valeur?: string; alerte?: boolean; onOuvrir: () => void }) {
+  return (
+    <button type="button" class="ligne" onClick={onOuvrir}>
+      <span class="ligne__texte">
+        <span class="ligne__nom">{nom}</span>
+        {detail && <span class={`ligne__detail ${alerte ? 'bas' : ''}`}>{detail}</span>}
+      </span>
+      {valeur && <span class="ligne__valeur">{valeur}</span>}
+      <Icone nom="chevron-droit" taille={18} />
+    </button>
+  );
+}

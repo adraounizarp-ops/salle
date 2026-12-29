@@ -5,64 +5,7 @@
 /* Pas d'accrochage : `scroll-snap-type: x proximity` ramenait les petits
    balayages a leur point de depart, ce qui se ressent exactement comme une
    bande qui refuse de bouger. */
-.favorites {
-  display: flex;
-  gap: 10px;
-  padding-inline: var(--gouttiere);
-}
 
-.favorite {
-  flex: none;
-  width: 152px;
-  display: grid;
-  justify-items: start;
-  gap: 2px;
-  padding: 12px;
-  border-radius: var(--r-m);
-  background: var(--carte);
-  border: 1px solid var(--trait);
-  text-align: left;
-}
-
-.favorite__illu {
-  color: var(--gris);
-  margin-bottom: 4px;
-}
-
-.favorite__nom {
-  font-size: var(--t-corps);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.favorite__tonnage {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin-top: 4px;
-  font-size: 1.25rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  color: var(--vert);
-  white-space: nowrap;
-}
-
-.favorite__tonnage--vide {
-  font-size: var(--t-menu);
-  font-weight: 500;
-  color: var(--gris-sourd);
-}
-
-.favorite__unite {
-  font-size: var(--t-etiquette);
-  font-weight: 500;
-  color: var(--gris);
-}
-
-.favorite__quand {
-  font-size: var(--t-etiquette);
-  color: var(--gris-sourd);
-}
 
 /* --- Ligne de liste --------------------------------------------------------- */
 

@@ -1,3 +1,15 @@
+/* Carte et lien partagés par les anciens écrans. */
+.carte {
+  padding: 16px;
+  border-radius: var(--r-m);
+  background: var(--carte);
+  border: 1px solid var(--trait);
+}
+
+.carte__barre {
+  margin-top: 18px;
+}
+
 /* Les briques communes aux écrans : une carte, des lignes, un titre de carte.
    Un seul rayon, une seule marge intérieure, un seul filet. */
 
@@ -112,4 +124,222 @@ button.ligne:active,
 
 .bouton:disabled {
   opacity: 0.4;
+}
+
+/* Un compte à droite d'un titre de section. */
+.section__compte {
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+/* Un grand chiffre et ce qu'il veut dire. */
+.grand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--t-hero);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.grand--moyen {
+  font-size: var(--t-grand);
+}
+
+.grand__unite {
+  font-size: var(--t-corps);
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--gris);
+}
+
+.bloc--geste {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.bloc--geste:active {
+  background: var(--carte-haute);
+}
+
+.bas {
+  color: var(--corail);
+}
+
+.espace {
+  margin-top: 16px;
+}
+
+.deux {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.puce {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* Une question qui s'ouvre sur place. */
+details > summary {
+  list-style: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details[open] > summary svg:last-child {
+  transform: rotate(90deg);
+}
+
+.depliant__corps {
+  padding-bottom: 16px;
+}
+
+.annonce {
+  position: fixed;
+  z-index: 70;
+  left: var(--gouttiere);
+  right: var(--gouttiere);
+  bottom: calc(var(--h-onglets) + var(--bas-sur) + 12px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 6px 4px 16px;
+  border-radius: var(--r-s);
+  background: var(--blanc);
+  color: var(--noir);
+  font-size: var(--t-corps);
+  font-weight: 500;
+  animation: annonce-entree var(--court) var(--courbe);
+}
+
+.annonce > span {
+  flex: 1;
+}
+
+.annonce > button {
+  min-height: var(--cible);
+  padding-inline: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@keyframes annonce-entree {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* --- Coach ------------------------------------------------------------------- */
+
+.constats {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.constats li {
+  display: flex;
+  gap: 12px;
+}
+
+.constats strong {
+  display: block;
+  font-weight: 500;
+}
+
+.constats li > span:first-child {
+  padding-top: 2px;
+}
+
+.haut {
+  color: var(--vert);
+}
+
+.questions > details + details {
+  border-top: 1px solid var(--trait);
+}
+
+.questions .bloc {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.questions ul {
+  display: grid;
+  gap: 8px;
+}
+
+.depliant__corps ul {
+  display: grid;
+  gap: 8px;
+}
+
+.resume {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--r-s);
+  background: var(--noir);
+  font-family: var(--police);
+  font-size: var(--t-menu);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--blanc);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.pile--large {
+  gap: 22px;
+}
+
+/* La case du journal : pleine quand c'est arrivé. */
+.case {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1.5px solid var(--trait-appuye);
+}
+
+.case[data-cochee='true'] {
+  background: var(--vert);
+  border-color: var(--vert);
+}
+
+.case svg {
+  color: var(--sur-vert);
+}
+
+/* La zone du doigt d'un lien ne creuse pas le bas de la carte. */
+.bloc > .lien:last-child,
+.bloc > details:last-child:not([open]) > .lien {
+  margin-bottom: -12px;
+}
+
+/* Un pied d'écran garde sa place : l'annonce passe au-dessus du bouton. */
+.shell:has(.ecran__pied) .annonce {
+  bottom: calc(var(--h-onglets) + var(--bas-sur) + 88px);
+}
+
+/* Dans une feuille, l'anneau de focus se fait couper par le bord : il rentre. */
+.feuille .champ__saisie:focus-visible {
+  outline-offset: -2px;
 }

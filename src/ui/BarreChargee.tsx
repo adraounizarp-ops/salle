@@ -1,7 +1,7 @@
 import { formatNombre } from '../data/metriques';
 import './barre-chargee.css';
 
-/** Un tronçon de la barre : un exercice de la séance. */
+/** Un tronçon de la barre : un exercice, un repas, une part de la forme. */
 export interface Troncon {
   id: string;
   libelle: string;
@@ -15,6 +15,9 @@ interface Props {
   taille?: 'hero' | 'rail';
   /** Ce que marque le repère, dit en toutes lettres sous la barre. */
   libelleReference?: string;
+  /** Longueur totale de la piste, quand elle a un sens propre : 100 pour la forme. */
+  echelle?: number;
+  unite?: string;
 }
 
 /** Cinq paliers, puis on recommence. L'ordre encodé est celui des exercices. */
@@ -28,10 +31,10 @@ const PALIERS = 5;
  * d'un exercice ne vient jamais d'une couleur mais de son étiquette. Le repère
  * blanc marque la référence : le dépasser se voit sans lire un chiffre.
  */
-export function BarreChargee({ troncons, reference = 0, taille = 'hero', libelleReference }: Props) {
+export function BarreChargee({ troncons, reference = 0, taille = 'hero', libelleReference, echelle: totale, unite = 'kg' }: Props) {
   const total = troncons.reduce((s, t) => s + t.tonnage, 0);
   // Toujours de la marge à droite : on doit voir qu'il reste à charger.
-  const echelle = Math.max(total, reference) * 1.1 || 1;
+  const echelle = totale ?? (Math.max(total, reference) * 1.1 || 1);
 
   return (
     <div class={`barre barre--${taille}`}>
@@ -44,7 +47,7 @@ export function BarreChargee({ troncons, reference = 0, taille = 'hero', libelle
               width: `${(t.tonnage / echelle) * 100}%`,
               background: `var(--vert-${(i % PALIERS) + 1})`,
             }}
-            title={`${t.libelle} — ${formatNombre(t.tonnage)} kg`}
+            title={`${t.libelle} : ${formatNombre(t.tonnage)} ${unite}`}
           />
         ))}
 
@@ -56,7 +59,7 @@ export function BarreChargee({ troncons, reference = 0, taille = 'hero', libelle
       {reference > 0 && libelleReference && (
         <p class="barre__legende">
           <span class="barre__marque" aria-hidden="true" />
-          {libelleReference} · <span class="donnee">{formatNombre(reference)} kg</span>
+          {libelleReference} : <span class="donnee">{formatNombre(reference)} {unite}</span>
         </p>
       )}
     </div>

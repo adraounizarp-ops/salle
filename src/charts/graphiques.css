@@ -1,0 +1,118 @@
+/* Graphiques du suivi : le vert porte la donnée, le blanc le repère, le gris le reste. */
+
+.graphique svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+.graphique__tete {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.graphique__lu {
+  font-size: var(--t-menu);
+  text-align: right;
+  color: var(--gris);
+}
+
+.graphique__zone {
+  fill: transparent;
+}
+
+.graphique__barre {
+  fill: var(--vert-4);
+}
+
+.graphique__barre[data-choisi='true'] {
+  fill: var(--vert);
+}
+
+.graphique__vide {
+  fill: var(--trait-appuye);
+}
+
+.graphique__axe {
+  font-family: var(--police);
+  font-size: 11px;
+  fill: var(--gris-sourd);
+}
+
+.graphique__axe[data-choisi='true'] {
+  font-weight: 600;
+  fill: var(--blanc);
+}
+
+.graphique__grille {
+  stroke: var(--trait);
+  stroke-width: 1;
+}
+
+.graphique__repere {
+  stroke: var(--blanc);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+
+.graphique__trace {
+  fill: none;
+  stroke: var(--vert);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.graphique__point {
+  fill: var(--vert);
+  stroke: var(--carte);
+  stroke-width: 2;
+}
+
+.graphique__legende {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+.graphique__legende > span {
+  width: 16px;
+  border-top: 2px dotted var(--blanc);
+}
+
+.graphique__bornes {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+.phases {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 20px;
+  margin-top: 14px;
+  font-size: var(--t-menu);
+  color: var(--gris);
+}
+
+.phases li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.phases strong {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--blanc);
+}

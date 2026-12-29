@@ -129,7 +129,13 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   };
 
   const valider = (rpe: number) => {
-    if (!active || !exo) return;
+    if (!active || !exo || !f) return;
+    // Première fois : l'app ne connaît pas la charge, il faut la dire avant de noter.
+    if (enCharge && !f.leste && active.charge === 0) {
+      setPave('charge');
+      setBrouillon('');
+      return;
+    }
     // Le contexte audio ne peut naître que d'un geste : celui-ci précède toujours le repos.
     if (avecSon) reveillerLeSon();
     setPave(null);
@@ -286,6 +292,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                   onOuvrir={() => ouvrirPave('reps')}
                 />
                 {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge)}</p>}
+                {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Mets la charge que tu prends. Je proposerai la suivante.</p>}
                 {plusLourd && <p class="saisie__aide">Plus lourd que la dernière fois : une ou deux répétitions de moins, c'est normal.</p>}
               </div>
             )}

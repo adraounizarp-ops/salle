@@ -65,6 +65,25 @@ export function bloque(historique: readonly SeanceFaite[], slug: string): boolea
   return Math.max(...p.slice(-3)) <= Math.max(...p.slice(0, -3));
 }
 
+/** Combien de passages depuis le dernier vrai progrès. */
+export function sansProgres(historique: readonly SeanceFaite[], slug: string): number {
+  const p = passages(historique, slug).map(meilleur);
+  return p.length - 1 - p.indexOf(Math.max(...p));
+}
+
+/** La charge pour repartir : 10 % de moins, et toujours au moins un cran. Null quand il n'y a pas de cran en dessous. */
+export function repli(slug: string, charge: number): number | null {
+  const pas = cran(slug);
+  const moins = Math.min(charge - pas, Math.round((charge * 0.9) / pas) * pas);
+  return moins >= pas ? moins : null;
+}
+
+/** Le conseil pour débloquer, chiffré. */
+export function debloquer(slug: string, charge: number): string {
+  const r = repli(slug, charge);
+  return r === null ? `Garde ${formatCharge(charge)} kg et vise une répétition de plus` : `Une séance à ${formatCharge(r)} kg, puis une répétition de plus à chaque fois`;
+}
+
 /**
  * Double progression : on monte d'abord les répétitions jusqu'au haut de la
  * fourchette, puis la charge, et on repart du bas.
@@ -97,8 +116,8 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   const avant = tous[tous.length - 2];
   const repsAvant = avant ? Math.min(...avant.series.filter((s) => s.charge === Math.max(...avant.series.map((x) => x.charge))).map((s) => s.reps)) : Infinity;
   if (reps < bas && repsAvant < bas) {
-    const moins = Math.max(pas, Math.round((charge * 0.9) / pas) * pas);
-    return { ...base, charge: Math.min(charge, moins), sens: 'baisse', raison: `Deux fois sous ${bas} répétitions : tu repars de ${formatCharge(Math.min(charge, moins))} kg.` };
+    const moins = repli(l.slug, charge);
+    if (moins !== null) return { ...base, charge: moins, sens: 'baisse', raison: `Deux fois sous ${bas} répétitions : tu repars de ${formatCharge(moins)} kg.` };
   }
   if (reps >= haut && dur) return { ...base, charge, sens: 'tient', raison: `${reps} répétitions, mais à la limite : même charge, plus propre.` };
   if (reps >= haut) return { ...base, charge, sens: 'tient', raison: `Réussi sur ${lourdes.length} série${lourdes.length > 1 ? 's' : ''} seulement : confirme sur ${l.series}.` };
@@ -175,7 +194,7 @@ export function proposer(
 
 export interface Constat { sens: 'haut' | 'bas' | 'note'; titre: string; detail: string }
 
-/** Repères d'hypertrophie : la plupart des essais situent le bon volume entre 10 et 20 séries par semaine. */
+/** Repère courant, pas un seuil : plus de séries aide encore au-delà, de moins en moins. */
 export const SERIES_VISEES = 10;
 
 export function bilan(historique: readonly SeanceFaite[], modeles: readonly Modele[], joursVises: number, maintenant: number): { titre: string; constats: Constat[] } {
@@ -199,12 +218,12 @@ export function bilan(historique: readonly SeanceFaite[], modeles: readonly Mode
   if (montees[0]) constats.push({ sens: 'haut', titre: fiche(montees[0].slug).nomFr, detail: `De ${formatCharge(montees[0].de)} à ${formatCharge(montees[0].a)} kg en ${montees[0].jours} jours` });
 
   const actifs = new Set(modeles.flatMap((m) => m.lignes.map((l) => l.slug)));
-  const coince = slugs.filter((s) => actifs.has(s) && bloque(historique, s)).sort((a, b) => passages(historique, b).length - passages(historique, a).length)[0];
+  const coince = slugs.filter((s) => actifs.has(s) && bloque(historique, s)).sort((a, b) => sansProgres(historique, b) - sansProgres(historique, a))[0];
   if (coince) {
     const p = passages(historique, coince);
     const charge = Math.max(...p[p.length - 1].series.map((s) => s.charge));
-    constats.push({ sens: 'bas', titre: fiche(coince).nomFr, detail: `Trois séances sans progrès, à ${formatCharge(charge)} kg` });
-    constats.push({ sens: 'note', titre: 'Pour débloquer', detail: `Une séance à ${formatCharge(Math.max(cran(coince), Math.round((charge * 0.9) / cran(coince)) * cran(coince)))} kg, puis une répétition de plus à chaque fois` });
+    constats.push({ sens: 'bas', titre: fiche(coince).nomFr, detail: `${sansProgres(historique, coince)} séances sans progrès, à ${formatCharge(charge)} kg` });
+    constats.push({ sens: 'note', titre: 'Pour débloquer', detail: debloquer(coince, charge) });
   }
 
   const volume = new Map(volumeParGroupe(historique, 7).map((v) => [v.groupe, v.series]));

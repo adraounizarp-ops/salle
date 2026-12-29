@@ -1,0 +1,65 @@
+import { bilan, bloque, passages, sansProgres } from './coach';
+import { aujourdhui, dernierPoids, laForme, maintenant, mesBesoins, profilActif, serieDeForme } from './etat';
+import { dette } from './forme';
+import { habitudes, historique, journal, jours, modeles, repas } from './magasin';
+import { formatCharge, formatNombre } from './metriques';
+import { fiche } from './modele';
+import { duJour, totaux } from './nutrition';
+import { dateLongue, seriesSeance, tonnageSeance } from './selection';
+import { decaler, heures, moyenne } from './suivi';
+
+/** Une journée compte pour les moyennes de repas si elle a l'air complète. */
+export function repasRecents(nombre = 7): { jours: number; kcal: number; p: number } | null {
+  const v = Array.from({ length: nombre }, (_, i) => decaler(aujourdhui.value, -i - 1))
+    .map((id) => duJour(repas.value, id))
+    .filter((l) => l.length >= 2)
+    .map((l) => totaux(l.flatMap((r) => r.portions)))
+    .filter((t) => t.kcal >= 800);
+  return v.length ? { jours: v.length, kcal: Math.round(moyenne(v.map((t) => t.kcal))), p: Math.round(moyenne(v.map((t) => t.p))) } : null;
+}
+
+export const exercicesBloques = () => {
+  const actifs = new Set(modeles.value.flatMap((m) => m.lignes.map((l) => l.slug)));
+  return [...actifs]
+    .filter((s) => bloque(historique.value, s))
+    .sort((a, b) => sansProgres(historique.value, b) - sansProgres(historique.value, a));
+};
+
+const OBJECTIFS = { muscle: 'prendre du muscle', perte: 'perdre du gras', forme: 'rester en forme' };
+
+/** Le texte à relire avant de l'envoyer à Claude. Rien d'autre ne part. */
+export function resume(question: string): string {
+  const p = profilActif.value;
+  const debut = decaler(aujourdhui.value, -13);
+  const f = laForme.value;
+  const nuits = jours.value.filter((j) => j.id >= debut && j.sommeil !== undefined);
+  const seances = historique.value.filter((s) => maintenant.value - s.date < 14 * 86_400_000);
+  const b = mesBesoins.value;
+  const r = repasRecents();
+  const d = dette(jours.value, p.besoinSommeil, aujourdhui.value);
+  const l: string[] = [];
+
+  l.push(`Mon objectif : ${OBJECTIFS[p.objectif]}, ${p.joursParSemaine} séances par semaine.${dernierPoids.value ? ` Poids : ${formatCharge(dernierPoids.value)} kg.` : ''}`, '');
+  if (f) {
+    l.push(`FORME : ${f.score}/100 à ${f.marge} près`);
+    for (const x of f.parts) l.push(`- ${x.nom} ${Math.round(x.points)}/${x.sur} : ${x.detail}`);
+    const s = serieDeForme.value.map((x) => x.score).filter((x): x is number => x !== null);
+    if (s.length > 1) l.push(`- 14 derniers jours : ${s.join(', ')}`);
+    l.push('');
+  }
+  if (nuits.length) l.push(`SOMMEIL : moyenne ${heures(moyenne(nuits.map((n) => n.sommeil!)))} sur ${nuits.length} nuits, besoin ${heures(p.besoinSommeil)}, retard de ${heures(d.minutes)} sur ${d.nuits} nuits`, '');
+  l.push(seances.length ? `SÉANCES DES 14 DERNIERS JOURS` : 'Aucune séance depuis 14 jours.');
+  for (const s of seances) {
+    l.push(`- ${dateLongue(new Date(s.date))}, ${s.nom}${s.version ? ` (${s.version === 'legere' ? 'légère' : 'courte'})` : ''} : ${seriesSeance(s)} séries, ${formatNombre(tonnageSeance(s))} kg`);
+    for (const e of s.exercices) l.push(`  ${fiche(e.slug).nomFr} : ${e.series.filter((x) => !x.echauffement).map((x) => (x.charge ? `${x.reps}×${formatCharge(x.charge)}` : `${x.reps}`)).join(', ')}`);
+    if (s.note) l.push(`  Note : ${s.note}`);
+  }
+  const bl = exercicesBloques();
+  if (bl.length) l.push('', `BLOQUÉS : ${bl.map((s) => `${fiche(s).nomFr} (${sansProgres(historique.value, s)} séances sans progrès, ${passages(historique.value, s).length} en tout)`).join(', ')}`);
+  if (r) l.push('', `REPAS : ${formatNombre(r.kcal)} kcal et ${r.p} g de protéines par jour, sur ${r.jours} jours notés${b ? `. Besoin calculé : ${formatNombre(b.kcal)} kcal et ${b.p} g` : ''}`);
+  const jnl = journal.value.filter((e) => e.id >= debut && e.repondu);
+  if (jnl.length) l.push('', `HABITUDES sur ${jnl.length} soirs : ${habitudes.value.map((h) => [h, jnl.filter((e) => e.habitudes?.includes(h)).length] as const).filter(([, n]) => n > 0).map(([h, n]) => `${h} ${n} fois`).join(', ') || 'aucune cochée'}`);
+  l.push('', `BILAN DE L'APPLI : ${bilan(historique.value, modeles.value, p.joursParSemaine, maintenant.value).constats.map((c) => `${c.titre}, ${c.detail}`).join(' ; ')}`);
+  l.push('', question.trim() ? `Ma question : ${question.trim()}` : 'Dis-moi ce que tu remarques, ce que tu changerais en premier, et ce que ces chiffres ne permettent pas de dire.');
+  return l.join('\n');
+}

@@ -1,7 +1,7 @@
 import { bilan, bloque, passages, sansProgres, type Contexte } from './coach';
 import { aujourdhui, besoinsLe, dernierPoids, laForme, maDette, maintenant, mesBesoins, monCoucher, profilActif, serieDeForme } from './etat';
 import { habitudes, historique, journal, jours, modeles, repas } from './magasin';
-import { decrireSerie, formatCharge, formatNombre, pluriel } from './metriques';
+import { decrireSerie, formatCharge, formatNombre, nomRessenti, pluriel } from './metriques';
 import { fiche } from './modele';
 import { duJour, totaux } from './nutrition';
 import { dateLongue, estSport, seriesSeance, tonnageSeance } from './selection';
@@ -11,9 +11,9 @@ import { decaler, heures, horloge, moyenne } from './suivi';
 export function repasRecents(nombre = 7): { jours: number; kcal: number; p: number; besoin?: number } | null {
   const v = Array.from({ length: nombre }, (_, i) => decaler(aujourdhui.value, -i - 1))
     .map((id) => ({ id, l: duJour(repas.value, id) }))
-    .filter(({ l }) => l.length >= 2)
-    .map(({ id, l }) => ({ id, ...totaux(l.flatMap((r) => r.portions)) }))
-    .filter((t) => t.kcal >= 800);
+    .map(({ id, l }) => ({ id, noms: l.map((r) => r.nom), ...totaux(l.flatMap((r) => r.portions)) }))
+    // Complète : le déjeuner et le dîner y sont, ou presque tout le besoin y est.
+    .filter((t) => t.kcal >= 800 && ((t.noms.includes('Déjeuner') && t.noms.includes('Dîner')) || t.kcal >= 0.8 * (besoinsLe(t.id)?.kcal ?? Infinity)));
   if (!v.length) return null;
   // Chaque jour face à sa propre cible : elle bouge avec le poids, le sport et la montre.
   const cibles = v.map((t) => besoinsLe(t.id)?.kcal).filter((k) => k !== undefined);
@@ -71,7 +71,7 @@ export function resume(question: string): string {
       continue;
     }
     l.push(`- ${dateLongue(new Date(s.date))}, ${s.nom}${s.version ? ` (${s.version === 'legere' ? 'légère' : 'courte'})` : ''} : ${seriesSeance(s)} ${pluriel(seriesSeance(s), 'série')}, ${formatNombre(tonnageSeance(s))} kg`);
-    for (const e of s.exercices) l.push(`  ${fiche(e.slug).nomFr} : ${e.series.filter((x) => !x.echauffement).map((x) => decrireSerie(x, fiche(e.slug).type)).join(', ')}`);
+    for (const e of s.exercices) l.push(`  ${fiche(e.slug).nomFr} : ${e.series.filter((x) => !x.echauffement).map((x) => decrireSerie(x, fiche(e.slug).type) + (x.rpe === undefined || nomRessenti(x.rpe) === 'Juste' ? '' : ` ${nomRessenti(x.rpe).toLowerCase()}`)).join(', ')}`);
     if (s.note) l.push(`  Note : ${s.note}`);
   }
   const bl = exercicesBloques();

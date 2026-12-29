@@ -1,4 +1,4 @@
-import { seriesDures, tonnageExercice, unRmEpley } from './metriques';
+import { pluriel, seriesDures, tonnageExercice, unRmEpley } from './metriques';
 import { joursEntre } from './suivi';
 import { fiche, type ExerciceFait, type Modele, type SeanceFaite } from './modele';
 
@@ -276,3 +276,9 @@ export const modeleDe = (s: SeanceFaite): Modele => ({
     return { slug: e.slug, series: Math.max(1, dures.length), reps: [Math.min(8, ...reps), Math.max(12, ...reps)] as [number, number], charge: Math.max(0, ...dures.map((x) => x.charge)), reposSec: 120 };
   }),
 });
+
+/** « 3 séances, 1 sport » : le même compte dans Moi et dans l’historique. */
+export const compter = (l: readonly SeanceFaite[]) => {
+  const sports = l.filter(estSport).length, n = l.length - sports;
+  return [n || !sports ? `${n} ${pluriel(n, 'séance')}` : '', sports ? `${sports} ${pluriel(sports, 'sport')}` : ''].filter(Boolean).join(', ');
+};

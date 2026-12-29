@@ -99,6 +99,8 @@ export interface Reception {
   lues: number;
   /** Les lignes qu'on n'a pas su lire, avec la raison. */
   ignorees: { ligne: string; raison: string }[];
+  /** Les nuits notées à la main que la montre vient de remplacer. */
+  remplacees?: { id: string; avant: number }[];
 }
 
 /** À partir de 18 h, le sommeil appartient à la nuit qui finit le lendemain. */
@@ -261,6 +263,7 @@ export function fusionner(ancien: Jour | undefined, neuf: Jour): Jour {
     j.sommeil = ancien.sommeil;
     j.aLaMain = true;
     delete j.segments;
+    if (neuf.segments && neuf.sommeil !== undefined) j.mesure = { sommeil: neuf.sommeil, segments: neuf.segments };
   } else if (neuf.segments) {
     if (ancien.segments) {
       j.segments = nettoyer([...ancien.segments, ...neuf.segments]);

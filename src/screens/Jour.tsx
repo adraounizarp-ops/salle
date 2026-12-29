@@ -5,8 +5,8 @@ import { enCours, exportDepasse, journalDu, jours } from '../data/magasin';
 import { formatNombre, pluriel } from '../data/metriques';
 import { nommerMuscles } from '../data/modele';
 import { dateLongue, seriesSeance, tonnageSeance } from '../data/selection';
-import { motStress } from '../data/stress';
-import { heures, horloge, minuteDuJour, moyenne } from '../data/suivi';
+import { motStress, moyenneStress } from '../data/stress';
+import { heures, horloge, minuteDuJour } from '../data/suivi';
 import { BarreChargee } from '../ui/BarreChargee';
 import { Ecran } from '../ui/Ecran';
 import { Icone } from '../ui/Icone';
@@ -30,7 +30,7 @@ export function Jour() {
   const m = mange.value;
   const { coucher, dernierCafe } = monCoucher.value;
   const cafeTardif = (journalDu(aujourdhui.value).cafes ?? []).map(minuteDuJour).filter((x) => x > dernierCafe).at(-1);
-  const stress = stressDuJour.value.length ? Math.round(moyenne(stressDuJour.value.map((s) => s.stress))) : null;
+  const stress = moyenneStress(stressDuJour.value);
   const energie = energieDuJour.value.at(-1);
   const nuits = jours.value.filter((x) => x.sommeil !== undefined).length;
   const titre = dateLongue(new Date(maintenant.value));
@@ -42,7 +42,7 @@ export function Jour() {
           <button type="button" class="bloc bloc--geste" onClick={() => aller('/forme')}>
             <div class="bloc__tete">
               <span class="bloc__titre">Forme</span>
-              <span class="gris">Voir le calcul</span>
+              <span class="voir">Voir le calcul<Icone nom="chevron-droit" taille={16} /></span>
             </div>
             <div class="grand">
               {f.score}
@@ -76,7 +76,7 @@ export function Jour() {
           ) : faites.length ? (
             <>
               <h2 class="bloc__titre">{faites.at(-1)!.nom}, c'est fait</h2>
-              <p class="texte">{seriesSeance(faites.at(-1)!)} séries, {formatNombre(tonnageSeance(faites.at(-1)!))} kg.</p>
+              <p class="texte">{seriesSeance(faites.at(-1)!)} {pluriel(seriesSeance(faites.at(-1)!), 'série')}, {formatNombre(tonnageSeance(faites.at(-1)!))} kg.</p>
               <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => aller(`/historique/${faites.at(-1)!.id}`)}>Voir son bilan</button>
             </>
           ) : p ? (
@@ -113,7 +113,7 @@ export function Jour() {
 
         <div class="bloc bloc--lignes">
           <Rangee nom="Sommeil" valeur={j?.sommeil !== undefined ? heures(j.sommeil) : 'à noter'} detail={cafeTardif !== undefined ? `Café à ${horloge(cafeTardif)}, après ta limite de ${horloge(dernierCafe)}. Ce soir, au lit à ${horloge(coucher)}` : `Ce soir, au lit à ${horloge(coucher)}`} onOuvrir={() => aller('/sommeil')} />
-          <Rangee nom="Stress et énergie" valeur={stress !== null ? motStress(stress) : energie ? `${energie.energie} sur 100` : undefined} detail={stress !== null ? `Stress moyen ${stress}${energie ? `, énergie ${energie.energie}` : ''} sur 100` : energie ? 'Énergie estimée. Le stress attend ton pouls' : 'Se calcule avec le pouls de la journée'} onOuvrir={() => aller('/stress')} />
+          <Rangee nom="Stress et énergie" valeur={stress !== null ? motStress(stress) : energie ? `${energie.energie} sur 100` : undefined} detail={stress !== null ? `Stress moyen ${stress}${energie ? `, énergie ${energie.energie}` : ''} sur 100` : energie ? stressDuJour.value.length ? 'Énergie estimée. Trop peu de pouls pour le stress' : 'Énergie estimée. Le stress attend ton pouls' : 'Se calcule avec le pouls de la journée'} onOuvrir={() => aller('/stress')} />
           {sportsDuJour.value.map((s) => <Rangee key={s.id} nom={s.nom} valeur={`${Math.round(s.dureeSec / 60)} min`} detail={nommerMuscles(s.exercices[0].slug) ? `Compté dans la fatigue de ${nommerMuscles(s.exercices[0].slug)}` : 'Compté dans tes calories'} onOuvrir={() => aller(`/historique/${s.id}`)} />)}
           {Boolean(j?.pas) && (
             <div class="ligne">

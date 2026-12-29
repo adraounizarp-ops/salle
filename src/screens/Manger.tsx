@@ -1,10 +1,10 @@
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { aller, remplacer } from '../app/routeur';
 import { aujourdhui, besoinsLe, maintenant, monCoucher } from '../data/etat';
 import { enregistrerRepas, journalDu, majJournal, repas } from '../data/magasin';
 import { ajouter, retirer } from '../data/manger';
 import { formatNombre } from '../data/metriques';
-import { doser, duJour, habituels, totaux } from '../data/nutrition';
+import { doser, duJour, habituels, totaux, type Habituel } from '../data/nutrition';
 import { dateLongue } from '../data/selection';
 import { decaler, horloge, midi, minuteDuJour, type Repas } from '../data/suivi';
 import { annoncer } from '../ui/Annonce';
@@ -27,7 +27,19 @@ export function Manger({ jour }: { jour: string }) {
   const du = duJour(repas.value, jour);
   const t = totaux(du.flatMap((r) => r.portions));
   const tousHabituels = habituels(repas.value.filter((r) => r.jour !== jour), jour === auj ? maintenant.value : midi(jour), 12);
-  const h = tous ? tousHabituels : tousHabituels.slice(0, 4);
+  // Déjà noté ce jour-là au même repas : le reproposer invite au doublon.
+  const contenu = (nom: string) => new Set(du.filter((x) => x.nom === nom).flatMap((x) => x.portions.map((q) => q.nom)));
+  const restants = tousHabituels.filter((x) => { const deja = contenu(x.nom); return !x.portions.every((q) => deja.has(q.nom)); });
+  const h = tous ? restants : restants.slice(0, 4);
+  const occupe = useRef(false);
+  const reprendre = async (x: Habituel) => {
+    if (occupe.current) return;
+    occupe.current = true;
+    const annuler = await ajouter(jour, x.nom, x.portions);
+    annoncer(`${x.nom} ${x.nom === 'Collation' ? 'ajoutée' : 'ajouté'}, ${formatNombre(kcalDe(x))} kcal`, annuler);
+    // La liste vient de bouger sous le doigt : on laisse le temps de voir.
+    setTimeout(() => { occupe.current = false; }, 700);
+  };
   const e = journalDu(jour);
   const cafes = e.cafes ?? [];
   const { dernierCafe } = monCoucher.value;
@@ -77,7 +89,7 @@ export function Manger({ jour }: { jour: string }) {
               {t.incomplet && <p class="gris">Un aliment n'a pas toutes ses valeurs : les macros sont un minimum.</p>}
               <details>
                 <summary class="lien">D'où vient {formatNombre(b.kcal)} ?</summary>
-                <p class="texte">{b.origine}, soit {formatNombre(b.depense)} kcal dépensées par jour.{b.sport && ` Plus ${formatNombre(b.sport.kcal)} kcal pour ton ${b.sport.noms}, à 20 % près.`} {b.ajustement === 0 ? 'Ton objectif : rester en forme, donc rien à ajouter.' : b.ajustement > 0 ? `Ton objectif : prendre du muscle, donc ${Math.round(b.ajustement * 100)} % de plus.` : `Ton objectif : perdre du gras, donc ${Math.round(-b.ajustement * 100)} % de moins.`} {b.sport || b.origine.startsWith('Repos') ? 'La dépense au repos est une formule : elle tombe à 10 % près chez la plupart des gens, pas chez tous.' : 'Tes sports y sont déjà. La montre peut se tromper de 20 % sur une dépense.'} Si ton poids ne bouge pas comme prévu en 3 semaines, c'est lui qui a raison.</p>
+                <p class="texte">{b.origine}, soit {formatNombre(b.depense)} kcal dépensées par jour.{b.ajustement === 0 ? 'Ton objectif : rester en forme, donc rien à ajouter.' : b.ajustement > 0 ? `Ton objectif : prendre du muscle, donc ${Math.round(b.ajustement * 100)} % de plus.` : `Ton objectif : perdre du gras, donc ${Math.round(-b.ajustement * 100)} % de moins.`}{b.sport && ` Soit ${formatNombre(b.kcal - b.sport.kcal)}, plus ${formatNombre(b.sport.kcal)} pour ton ${b.sport.noms}, à 20 % près.`} {b.sport || b.origine.startsWith('Repos') ? 'La dépense au repos est une formule : elle tombe à 10 % près chez la plupart des gens, pas chez tous.' : 'Tes sports y sont déjà. La montre peut se tromper de 20 % sur une dépense.'} Au bout de 3 semaines, fie-toi à la balance plus qu'à ce calcul.</p>
                 {t.marge > 0 && <p class="texte">Marge : chaque aliment est juste à 10 % près (20 % s'il est tapé de tête). Les erreurs se compensent en partie, d'où ± {formatNombre(t.marge)}.</p>}
               </details>
             </>
@@ -102,7 +114,7 @@ export function Manger({ jour }: { jour: string }) {
           <ul class="bloc bloc--lignes">
             {h.map((x) => (
               <li key={x.cle}>
-                <button type="button" class="ligne" onClick={async () => { const annuler = await ajouter(jour, x.nom, x.portions); annoncer(`${x.nom} ajouté, ${formatNombre(kcalDe(x))} kcal`, annuler); }}>
+                <button type="button" class="ligne" onClick={() => void reprendre(x)}>
                   <span class="ligne__texte">
                     <span class="ligne__nom">{resumePortions(x.portions)}</span>
                     <span class="ligne__detail">{x.nom}, {formatNombre(kcalDe(x))} kcal</span>
@@ -111,8 +123,8 @@ export function Manger({ jour }: { jour: string }) {
                 </button>
               </li>
             ))}
-            {!tous && tousHabituels.length > 4 && (
-              <li><button type="button" class="ligne" onClick={() => setTous(true)}><span class="ligne__texte gris">{tousHabituels.length === 5 ? 'Voir le dernier' : `Voir les ${tousHabituels.length - 4} autres`}</span></button></li>
+            {!tous && restants.length > 4 && (
+              <li><button type="button" class="ligne" onClick={() => setTous(true)}><span class="ligne__texte gris">{restants.length === 5 ? 'Voir le dernier' : `Voir les ${restants.length - 4} autres`}</span></button></li>
             )}
           </ul>
         </Section>
@@ -188,16 +200,19 @@ function DetailRepas({ r, onFermer }: { r: Repas; onFermer: () => void }) {
   const apres = r.portions.map((p, i) => (valide && p.source !== 'main' && lus[i] !== p.grammes ? doser(p, lus[i]) : p));
   const change = apres.some((p, i) => p !== r.portions[i]);
   const t = totaux(apres);
+  // Fermer la feuille garde ce qu'on vient de corriger, avec de quoi revenir en arrière.
+  const garder = async () => { await enregistrerRepas({ ...r, portions: apres }); annoncer('Repas corrigé', () => void enregistrerRepas(r)); onFermer(); };
+  const fermer = () => void (change ? garder() : onFermer());
 
   return (
     <Feuille
       titre={r.nom}
       sous={`${formatNombre(t.kcal)} kcal, ${Math.round(t.p)} g de protéines`}
-      onFermer={onFermer}
+      onFermer={fermer}
       pied={
         <>
-          {change && <button type="button" class="bouton bouton--vert bouton--plein" onClick={async () => { await enregistrerRepas({ ...r, portions: apres }); annoncer('Repas corrigé', () => void enregistrerRepas(r)); onFermer(); }}>Enregistrer</button>}
-          <button type="button" class="bouton bouton--corail bouton--plein" onClick={async () => { const annuler = await retirer(r); annoncer(`${r.nom} supprimé`, annuler); onFermer(); }}>Supprimer ce repas</button>
+          {change && <button type="button" class="bouton bouton--vert bouton--plein" onClick={() => void garder()}>Enregistrer</button>}
+          <button type="button" class="bouton bouton--corail bouton--plein" onClick={async () => { const annuler = await retirer(r); annoncer(`${r.nom} ${r.nom === 'Collation' ? 'supprimée' : 'supprimé'}`, annuler); onFermer(); }}>Supprimer ce repas</button>
         </>
       }
     >

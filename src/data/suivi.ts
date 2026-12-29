@@ -61,6 +61,8 @@ export interface Jour {
   aLaMain?: boolean;
   /** Saisie par-dessus une nuit de la montre : elle garde la main sur les envois suivants. */
   corrigee?: boolean;
+  /** Ce que la montre avait mesuré avant la correction : on peut toujours y revenir. */
+  mesure?: { sommeil: number; segments: SegmentSommeil[] };
   recuLe: number;
 }
 

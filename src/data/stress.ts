@@ -18,7 +18,8 @@ export const poulsMax = (profil: Profil, annee: number): number =>
 export interface PointStress { minute: number; stress: number }
 
 export function courbeStress(j: Jour | undefined, profil: Profil, repos: number | undefined, annee: number): PointStress[] {
-  const base = j?.poulsRepos ?? repos;
+  // L'habitude d'abord : après une mauvaise nuit le pouls au repos monte, et s'en servir cacherait le stress.
+  const base = repos ?? j?.poulsRepos;
   if (!j?.pouls || !base) return [];
   const reserve = poulsMax(profil, annee) - base;
   if (reserve < 40) return [];
@@ -36,6 +37,9 @@ export function courbeStress(j: Jour | undefined, profil: Profil, repos: number 
   return [...par].map(([minute, v]) => ({ minute, stress: Math.round(moyenne(v)) })).sort((a, b) => a.minute - b.minute);
 }
 
+/** Un ou deux relevés ne font pas une journée. */
+export const moyenneStress = (points: readonly PointStress[]): number | null => (points.length < 3 ? null : Math.round(moyenne(points.map((p) => p.stress))));
+
 export const motStress = (s: number): string => (s < 40 ? 'calme' : s < 60 ? 'modéré' : 'élevé');
 
 export interface PointEnergie { minute: number; energie: number }
@@ -43,14 +47,14 @@ export interface PointEnergie { minute: number; energie: number }
 /**
  * L'énergie part de la forme du matin. Chaque demi-heure éveillée coûte 1 point,
  * jusqu'à 2 de plus quand le stress est au maximum ; une séance coûte un
- * demi-point par série dure.
+ * demi-point par série dure, un sport un point toutes les dix minutes.
  */
 export function courbeEnergie(
   depart: number,
   lever: number,
   maintenant: number,
   stress: readonly PointStress[],
-  seances: readonly { minute: number; series: number }[],
+  seances: readonly { minute: number; series: number; minutes?: number }[],
 ): PointEnergie[] {
   const par = new Map(stress.map((s) => [s.minute, s.stress]));
   const debut = Math.floor(lever / 30) * 30;
@@ -58,7 +62,7 @@ export function courbeEnergie(
   let e = depart;
   for (let m = debut; m + 30 <= maintenant; m += 30) {
     e -= 1 + (2 * (par.get(m) ?? 25)) / 100;
-    for (const s of seances) if (s.minute > m && s.minute <= m + 30) e -= s.series * 0.5;
+    for (const s of seances) if (s.minute > m && s.minute <= m + 30) e -= s.series * 0.5 + (s.minutes ?? 0) / 10;
     e = Math.max(5, e);
     points.push({ minute: m + 30, energie: Math.round(e) });
   }

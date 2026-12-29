@@ -197,7 +197,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
     }
 
     const noter = (prochaine: string | null, vers: number) => {
-      const total = seance.reposParExercice[exo.slug] ?? 120;
+      // Après un échauffement, une minute suffit.
+      const total = Math.min(active.echauffement ? 60 : Infinity, seance.reposParExercice[exo.slug] ?? 120);
       const maintenant = Date.now();
       ecrireSeries(suite, { derniereSerie: maintenant, exo: vers, repos: prochaine === null ? undefined : { fin: maintenant + total * 1000, total, prochaine, vers } });
       setReposReduit(false);
@@ -399,7 +400,9 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
         <div class="ressenti">
           <p class="ressenti__titre">{reprise !== null ? `Corriger la série ${rang}, puis confirme ton ressenti` : active.echauffement ? 'Échauffement fini ?' : `Série ${rang} finie ? Dis comment c'était`}</p>
           <div class="ressenti__choix">
-            {RESSENTIS.map((r) => (
+            {active.echauffement ? (
+              <button type="button" class="ressenti__bouton" data-appuye="true" onClick={() => valider(7)}><span class="ressenti__nom">C'est fait</span></button>
+            ) : RESSENTIS.map((r) => (
               <button key={r.nom} type="button" class="ressenti__bouton" data-appuye={r.nom === (reprise !== null ? nomRessenti(active.rpe) || 'Juste' : 'Juste')} onClick={() => valider(r.rpe)}>
                 <span class="ressenti__nom">{r.nom}</span>
                 {f && !enSecondes(f.type) && <span class="ressenti__aide">{r.aide}</span>}
@@ -421,7 +424,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
               Ajouter une série
             </button>
             {enCharge && iLibre >= 0 && !exo.series.some((s) => s.faite && !s.echauffement) && (
-              <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const p = cran(exo.slug, exo.series[iLibre].charge) || 2.5; const s = [...exo.series]; s.splice(iLibre, 0, { reps: 10, charge: Math.round((exo.series[iLibre].charge * 0.5) / p) * p, echauffement: true, faite: false }); ecrireSeries(s); setOptions(false); }}>
+              <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const p = cran(exo.slug, exo.series[iLibre].charge) || 2.5; const s = [...exo.series]; s.splice(iLibre, 0, { reps: 10, charge: Math.max(f.materiel === 'Barre' ? reglages.value.barre : 0, Math.round((exo.series[iLibre].charge * 0.5) / p) * p), echauffement: true, faite: false }); ecrireSeries(s); setOptions(false); }}>
                 Ajouter un échauffement
               </button>
             )}
@@ -438,7 +441,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
         </Feuille>
       )}
 
-      {choix && <ChoixExercice groupeInitial={choix === 'remplacer' ? f?.groupe : undefined} dejaLa={seance.exercices.map((e) => e.slug)} connus={connus} onChoisir={(x) => surChoix(x.slug)} onFermer={() => setChoix(null)} />}
+      {choix && <ChoixExercice groupeInitial={choix === 'remplacer' ? f?.groupe : undefined} proche={choix === 'remplacer' ? f?.slug : undefined} dejaLa={seance.exercices.map((e) => e.slug)} connus={connus} onChoisir={(x) => surChoix(x.slug)} onFermer={() => setChoix(null)} />}
 
       {bilan && (
         <Feuille

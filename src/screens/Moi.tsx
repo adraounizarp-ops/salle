@@ -2,7 +2,7 @@ import { aller } from '../app/routeur';
 import { aujourdhui, dernierPoids, maintenant, profilActif } from '../data/etat';
 import { analyses, exportDepasse, historique, journalDu, jours, mesures } from '../data/magasin';
 import { formatCharge, pluriel } from '../data/metriques';
-import { ilYA, recordsRecents } from '../data/selection';
+import { compter, ilYA, recordsRecents } from '../data/selection';
 import { decaler } from '../data/suivi';
 import { Ecran } from '../ui/Ecran';
 import { Rangee } from './Jour';
@@ -27,7 +27,7 @@ export function Moi({ prenom }: { prenom: string }) {
       <div class="pile">
         <div class="bloc bloc--lignes">
           <Rangee nom="Progrès" detail={records ? `${records} ${pluriel(records, 'record')} en 30 jours` : 'Tonnage, charges, muscles'} onOuvrir={() => aller('/progres')} />
-          <Rangee nom="Historique" detail={derniere ? `${derniere.nom}, ${ilYA(derniere.date)}` : 'Aucune séance pour l’instant'} valeur={h.length ? `${h.length}` : undefined} onOuvrir={() => aller('/historique')} />
+          <Rangee nom="Historique" detail={derniere ? `${compter(h)}. Dernière : ${derniere.nom}, ${ilYA(derniere.date)}` : 'Aucune séance pour l’instant'} onOuvrir={() => aller('/historique')} />
           <Rangee nom="Corps" detail={mesure ? `Dernier relevé ${ilYA(mesure.date)}` : 'Poids, tours, photos'} valeur={dernierPoids.value ? `${formatCharge(dernierPoids.value)} kg` : undefined} onOuvrir={() => aller('/progres/corps')} />
         </div>
         <div class="bloc bloc--lignes">

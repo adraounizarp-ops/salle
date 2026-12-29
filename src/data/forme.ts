@@ -74,7 +74,7 @@ const instantDuReveil = (j: Jour, profil: Profil) => j.segments?.at(-1)?.fin ?? 
 /** Ce que vaut chaque part, dit en clair : de quoi refaire le calcul à la main. */
 export const REGLES: Record<ClePart, string> = {
   sommeil: '0 point à la moitié de ton besoin, 40 quand il est couvert, en ligne droite entre les deux',
-  vfc: '20 points à ton habitude, 8 de plus ou de moins par écart type',
+  vfc: '20 points à ton habitude, 8 de plus ou de moins par écart type. Une VFC varie en proportion : on compte en pour cent, et l’habitude est une moyenne géométrique',
   pouls: '10 points à ton habitude, 4 de plus ou de moins par écart type',
   muscles: 'la récupération moyenne des 5 groupes, sur 15',
 };
@@ -123,7 +123,7 @@ export function forme(
       cle: 'vfc', nom: 'VFC', sur: SUR.vfc, points: borner(20 + 8 * z, 0, SUR.vfc),
       detail: `${Math.round(j.vfc)} ms cette nuit, ${Math.round(Math.exp(moyenne(vfcs)))} d’habitude`,
       doute: 8 / Math.sqrt(Math.max(1, j.vfcN ?? 1)),
-      origine: `moyenne de ${j.vfcN ?? 1} relevé${(j.vfcN ?? 1) > 1 ? 's' : ''} dans la nuit`,
+      origine: `moyenne de ${j.vfcN ?? 1} relevé${(j.vfcN ?? 1) > 1 ? 's' : ''} dans la nuit, écart type habituel ${Math.round(dispersion * 100)} %`,
     });
   }
 
@@ -136,7 +136,7 @@ export function forme(
     parts.push({
       cle: 'pouls', nom: 'Pouls au repos', sur: SUR.pouls, points: borner(10 + 4 * z, 0, SUR.pouls),
       detail: `${j.poulsRepos} bpm, ${moyenne(reposes).toFixed(1).replace('.', ',')} d’habitude`,
-      doute: 4 / dispersion, origine: 'relevé à 1 battement près',
+      doute: 4 / dispersion, origine: `relevé à 1 battement près, écart type habituel ${dispersion.toFixed(1).replace('.', ',')} bpm`,
     });
   }
 
@@ -203,7 +203,7 @@ export function dette(jours: readonly Jour[], besoin: number, cle: string): { mi
  */
 export function heureDuCoucher(profil: Profil, retard = 0, habituel?: number): { coucher: number; dernierCafe: number; avance: number; ideal: number; palier: boolean } {
   const tour = (m: number) => ((m % 1440) + 1440) % 1440;
-  const avance = retard >= 60 ? borner(Math.round(retard / 60) * 15, 15, 30) : 0;
+  const avance = retard >= 60 ? borner(Math.floor(retard / 60) * 15, 15, 30) : 0;
   const ideal = tour(profil.lever - profil.besoinSommeil - 15 - avance);
   const plusTard = habituel === undefined ? 0 : tour(habituel - ideal + 720) - 720;
   const palier = plusTard > 45;

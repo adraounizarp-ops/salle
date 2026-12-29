@@ -113,7 +113,7 @@ export const mange = computed(() => totaux(repasDuJour.value.flatMap((r) => r.po
 // --- Stress et énergie --------------------------------------------------------------------
 
 const poulsHabituel = computed(() => {
-  const v = jours.value.filter((j) => j.poulsRepos !== undefined).slice(-14).map((j) => j.poulsRepos!);
+  const v = jours.value.filter((j) => j.poulsRepos !== undefined && j.id < aujourdhui.value).slice(-14).map((j) => j.poulsRepos!);
   return v.length ? moyenne(v) : undefined;
 });
 /** Le réveil de ce matin : changer l'heure du profil ne réécrit pas une nuit déjà mesurée. */
@@ -122,7 +122,10 @@ export const stressDuJour = computed(() => courbeStress(jourCourant.value, profi
 export const energieDuJour = computed(() => {
   // Avant le lever, la journée n'a pas commencé.
   if (!laForme.value || minuteDuJour(maintenant.value) < reveil.value) return [];
-  return courbeEnergie(laForme.value.score, reveil.value, minuteDuJour(maintenant.value), stressDuJour.value, seancesDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: seriesSeance(s) })));
+  return courbeEnergie(laForme.value.score, reveil.value, minuteDuJour(maintenant.value), stressDuJour.value, [
+    ...seancesDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: seriesSeance(s) })),
+    ...sportsDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: 0, minutes: s.dureeSec / 60 })),
+  ]);
 });
 
 // --- Habitudes -------------------------------------------------------------------------------

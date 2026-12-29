@@ -1,7 +1,8 @@
 import { useState } from 'preact/hooks';
 import { effort, formatCharge, formatNombre, pluriel, produitTonnage, tonnageExercice } from '../data/metriques';
 import type { Proposition, Version } from '../data/coach';
-import { avis, choixDuCoach, modeleChoisi, modeleRegarde, monCoucher, proposition, seancesDuJour, versionConseillee } from '../data/etat';
+import { proposables } from '../data/programme';
+import { avis, choixDuCoach, modeleChoisi, modeleRegarde, monCoucher, profilActif, proposition, seancesDuJour, versionConseillee } from '../data/etat';
 import { abandonner, enCours, modeles } from '../data/magasin';
 import { fiche } from '../data/modele';
 import { horloge } from '../data/suivi';
@@ -32,7 +33,9 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
   const p = proposition(version);
   const conseil = avis.value;
   const courante = enCours.value;
-  const autres = modeles.value.filter((m) => m.id !== modeleRegarde.value?.id && m.lignes.length > 0);
+  // Ce que ton matériel permet d'abord, le reste ensuite.
+  const faisables = new Set(proposables(modeles.value, profilActif.value).map((m) => m.id));
+  const autres = modeles.value.filter((m) => m.id !== modeleRegarde.value?.id && m.lignes.length > 0).sort((a, b) => Number(faisables.has(b.id)) - Number(faisables.has(a.id)));
 
   // Une séance entamée passe avant tout conseil : on la reprend, ou on la ferme.
   if (courante) {
@@ -65,7 +68,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
         {aAbandonner && (
           <Confirmation
             titre="Abandonner cette séance ?"
-            texte={`${faites} ${pluriel(faites, 'série faite sera perdue', 'séries faites seront perdues')}. Pour les garder, reprends-la puis touche « Terminer ».`}
+            texte={`${faites} ${pluriel(faites, 'série faite sera perdue', 'séries faites seront perdues')}. Pour ${faites > 1 ? 'les' : 'la'} garder, reprends la séance puis touche « Terminer ».`}
             action="Abandonner la séance"
             onConfirmer={() => { setAAbandonner(false); void abandonner(); }}
             onFermer={() => setAAbandonner(false)}

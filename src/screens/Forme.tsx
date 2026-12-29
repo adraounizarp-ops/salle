@@ -16,7 +16,7 @@ export function BarreForme({ forme, habitude }: { forme: F; habitude: number | n
     <BarreChargee
       troncons={forme.parts.map((p) => ({ id: p.cle, libelle: p.nom, tonnage: Math.round((p.points / total) * 100) }))}
       reference={habitude ?? 0}
-      libelleReference="Ton habitude sur 14 jours"
+      libelleReference={`Ton habitude sur ${Math.min(14, serieDeForme.value.slice(0, -1).filter((x) => x.score !== null).length)} jours`}
       echelle={100}
       unite="points"
     />

@@ -112,13 +112,15 @@ function Repas() {
   const r = repasRecents();
   const b = mesBesoins.value;
   if (!b) return <><p>Il me manque ta taille, ton poids ou ton année de naissance.</p><button type="button" class="lien" onClick={() => aller('/profil')}>Compléter mon profil</button></>;
-  if (!r) return <p>Ton besoin est d'environ {formatNombre(b.kcal)} kcal et {b.p} g de protéines par jour. Note au moins deux repas par jour pour que je compare.</p>;
-  const e = r.kcal - b.kcal;
-  if (notesPartielles(r)) return <p>Tu as noté {formatNombre(r.kcal)} kcal par jour en moyenne, pour un besoin de {formatNombre(b.kcal)}. C'est si bas qu'il manque sûrement des repas dans tes notes : je ne conclus pas.</p>;
+  if (!r) return <p>Ton besoin est d'environ {formatNombre(b.kcal)} kcal et {b.p} g de protéines par jour. Note au moins ton déjeuner et ton dîner pour que je compare.</p>;
+  // Face à la cible de chaque jour noté, pas à celle d'aujourd'hui.
+  const cible = r.besoin ?? b.kcal;
+  const e = r.kcal - cible;
+  if (notesPartielles(r)) return <p>Tu as noté {formatNombre(r.kcal)} kcal par jour en moyenne, pour un besoin de {formatNombre(cible)}. C'est si bas qu'il manque sûrement des repas dans tes notes : je ne conclus pas.</p>;
   return (
     <>
-      <p>En moyenne <strong>{formatNombre(r.kcal)} kcal</strong> et <strong>{r.p} g</strong> de protéines, sur {r.jours} jour{r.jours > 1 ? 's' : ''} noté{r.jours > 1 ? 's' : ''}. Ton besoin : {formatNombre(b.kcal)} kcal et {b.p} g.</p>
-      <p>{Math.abs(e) < b.kcal * 0.1 ? 'L’écart est plus petit que la précision des mesures : tu es dans la cible.' : e < 0 ? `Il manque environ ${formatNombre(-e)} kcal par jour.` : `Tu dépasses d’environ ${formatNombre(e)} kcal par jour.`} {r.p < b.p * 0.9 ? `Il manque ${b.p - r.p} g de protéines.` : 'Les protéines y sont.'}</p>
+      <p>En moyenne <strong>{formatNombre(r.kcal)} kcal</strong> et <strong>{r.p} g</strong> de protéines, sur {r.jours} jour{r.jours > 1 ? 's' : ''} noté{r.jours > 1 ? 's' : ''}. Ton besoin ces jours-là : {formatNombre(cible)} kcal, et {b.p} g.</p>
+      <p>{Math.abs(e) < cible * 0.1 ? 'L’écart est plus petit que la précision des mesures : tu es dans la cible.' : e < 0 ? `Il manque environ ${formatNombre(-e)} kcal par jour, si rien n’y manque.` : `Tu dépasses d’environ ${formatNombre(e)} kcal par jour.`} {r.p < b.p * 0.9 ? `Il manque ${b.p - r.p} g de protéines.` : 'Les protéines y sont.'}</p>
       {r.jours < 4 && <p>Peu de jours notés : à prendre avec prudence.</p>}
     </>
   );

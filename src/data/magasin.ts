@@ -168,9 +168,14 @@ export function ajouterExercice(s: SeanceEnCours, slug: string, place = s.exerci
  */
 let differe: ReturnType<typeof setTimeout> | undefined;
 
+const validees = (s: SeanceEnCours | null) => s?.exercices.reduce((n, e) => n + e.series.filter((x) => x.faite).length, 0) ?? 0;
+
 export function majEnCours(s: SeanceEnCours | null): void {
+  const avant = validees(enCours.value);
   enCours.value = s;
   clearTimeout(differe);
+  // Une série validée n'attend pas : c'est la seule chose qu'on ne retapera pas.
+  if (validees(s) !== avant) return void db.ecrireEnCours(s);
   differe = setTimeout(() => void db.ecrireEnCours(s), 400);
 }
 
@@ -241,6 +246,8 @@ export async function recevoirMaJournee(texte: string): Promise<Reception> {
   const recu = lireMaJournee(texte);
   if (recu.jours.length) {
     const deja = new Map(jours.value.map((j) => [j.id, j]));
+    // Une nuit notée à la main faute de montre laisse la place à la vraie mesure : on le dit.
+    recu.remplacees = recu.jours.flatMap((j) => { const a = deja.get(j.id); return a?.aLaMain && !a.corrigee && a.sommeil !== undefined && j.segments ? [{ id: j.id, avant: a.sommeil }] : []; });
     await db.ecrireJours(recu.jours.map((j) => fusionner(deja.get(j.id), j)));
     jours.value = await db.lireJours();
   }
@@ -268,14 +275,28 @@ export async function noterSommeil(id: string, minutes: number | null): Promise<
     delete j.sommeil;
     delete j.aLaMain;
     delete j.corrigee;
+    delete j.mesure;
   } else {
     j.sommeil = minutes;
     j.aLaMain = true;
-    if (ancien?.segments) j.corrigee = true;
+    if (ancien?.segments && ancien.sommeil !== undefined) {
+      j.corrigee = true;
+      j.mesure = { sommeil: ancien.sommeil, segments: ancien.segments };
+    }
     delete j.segments;
   }
   await db.ecrireJours([j]);
   jours.value = await db.lireJours();
+}
+
+/** Revient à la nuit vue par la montre, phases comprises. */
+export async function reprendreMesure(id: string): Promise<void> {
+  const j = jours.value.find((x) => x.id === id);
+  if (!j?.mesure) return;
+  const { mesure, ...reste } = j;
+  delete reste.aLaMain;
+  delete reste.corrigee;
+  await remettreJour({ ...reste, ...mesure });
 }
 
 /** Le signal d'abord : deux ajouts coup sur coup partent chacun de la valeur à jour. */
@@ -377,6 +398,9 @@ export async function importer(
   const bilan = await db.importer(brut);
   await Promise.all([relireModeles(), relireHistorique(), relireMesures(), relireSuivi()]);
   reglages.value = await db.lireReglages();
+  // Le fichier qu'on vient de lire est lui-même une sauvegarde de tout ce qui est là.
+  const quand = (brut as { exporteLe?: unknown }).exporteLe;
+  if (typeof quand === 'number' && quand <= Date.now()) await majReglages({ dernierExport: Math.max(quand, reglages.value.dernierExport ?? 0) });
   return bilan;
 }
 

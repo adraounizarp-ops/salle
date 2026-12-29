@@ -6,6 +6,7 @@ import {
   nomMois,
   nomMoisCourt,
   estSport,
+  compter,
   seriesSeance,
   tonnageSeance,
 } from '../data/selection';
@@ -50,10 +51,6 @@ function ecartAvecPrecedente(historique: readonly SeanceFaite[], s: SeanceFaite)
 }
 
 /** Un badminton n'est pas une séance de muscu : le Coach ne le compte pas, l'historique le dit à part. */
-const compter = (l: readonly SeanceFaite[]) => {
-  const sports = l.filter(estSport).length, n = l.length - sports;
-  return [n || !sports ? `${n} ${pluriel(n, 'séance')}` : '', sports ? `${sports} ${pluriel(sports, 'sport')}` : ''].filter(Boolean).join(', ');
-};
 
 export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props) {
   if (historique.length === 0) {
@@ -93,7 +90,7 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
             <div key={`${g.annee}-${g.mois}`} class="bandeau-mois__case">
               <p class="etiquette">{nomMoisCourt(g.mois)}</p>
               <GrilleMois compact cases={grilleDuMois(historique, g.annee, g.mois)} />
-              <p class="bandeau-mois__compte donnee">{g.seances.length}</p>
+              <p class="bandeau-mois__compte donnee">{g.seances.filter((s) => !estSport(s)).length}</p>
             </div>
           ))}
         </BandeH>

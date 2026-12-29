@@ -21,7 +21,7 @@ export function Analyses() {
   return (
     <Ecran titre="Prise de sang" sous="Recopie les bornes imprimées sur ta feuille : elles changent d'un labo à l'autre." onRetour={retour} pied={<button type="button" class="bouton bouton--vert bouton--plein" onClick={() => setFeuille({})}>Ajouter un résultat</button>}>
       {noms.length === 0 ? (
-        <p class="texte">Rien pour l'instant. Tes résultats restent dans ce téléphone et ne partent jamais dans le résumé pour Claude.</p>
+        <p class="texte">Rien pour l'instant. Tes résultats restent dans ce téléphone.</p>
       ) : (
         <div class="pile">
           {noms.map((n) => {

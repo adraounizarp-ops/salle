@@ -72,8 +72,11 @@ export function totaux(portions: readonly Portion[]): Totaux {
 const margeDe = (portions: readonly Portion[]) =>
   Math.sqrt(portions.reduce((s, x) => s + (x.kcal * (x.source === 'main' ? 0.2 : 0.1)) ** 2, 0));
 
+export const MOMENTS = ['Petit-déjeuner', 'Déjeuner', 'Collation', 'Dîner'];
+
+/** Dans l'ordre de la journée, pas dans celui où on les a notés. */
 export const duJour = (repas: readonly Repas[], jour: string): Repas[] =>
-  repas.filter((r) => r.jour === jour).sort((a, b) => a.date - b.date);
+  repas.filter((r) => r.jour === jour).sort((a, b) => MOMENTS.indexOf(a.nom) - MOMENTS.indexOf(b.nom) || a.date - b.date);
 
 // --- Repas habituels -------------------------------------------------------------
 
@@ -95,7 +98,8 @@ export function habituels(repas: readonly Repas[], maintenant: number, combien =
     .sort((a, b) => note(b, m) - note(a, m))
     .slice(0, combien);
 }
-const note = (h: Habituel, m: number) => Math.min(h.fois, 8) - Math.min(8, Math.abs(h.minute - m) / 60);
+/** Une demi-heure d'écart pèse autant qu'une fois de plus : à midi, le déjeuner passe devant la collation. */
+const note = (h: Habituel, m: number) => Math.min(h.fois, 8) - Math.min(16, Math.abs(h.minute - m) / 30);
 
 // --- Recherche --------------------------------------------------------------------
 
@@ -126,6 +130,7 @@ export const EVIDENTS: Record<string, string[]> = {
   oeuf: ['Oeuf dur', 'Oeuf au plat, sans matière grasse', 'Oeuf brouillé, avec matière grasse'],
   lait: ['Lait demi-écrémé (aliment moyen)'], yaourt: ['Yaourt ou lait fermenté, nature', 'Yaourt à la grecque nature'], pain: ['Pain (aliment moyen)'],
   'pomme terre': ['Pomme de terre, cuite (aliment moyen)'], brocoli: ['Brocoli, cuit (aliment moyen)'], jambon: ['Jambon cuit, supérieur, découenné dégraissé'],
+  coca: ['Cola, sucré', 'Cola, sans sucres ajoutés, avec édulcorants'], 'coca zero': ['Cola, sans sucres ajoutés, avec édulcorants'], nutella: ['Pâte à tartiner chocolat et noisette'], beurre: ['Beurre à 80% MG minimum, doux', 'Beurre à 80% MG, demi-sel'],
   avoine: ['Flocons d\'avoine'], tomate: ['Tomate sans précision, crue (aliment moyen)'], amande: ['Amande, avec peau, sans sel ajouté'],
 };
 
@@ -150,7 +155,34 @@ export const ressemble = (nom: string, demande: string): boolean => {
 /** Pluriel toléré : « oeufs » trouve « Oeuf ». */
 const racine = (mot: string) => (mot.length > 3 ? mot.replace(/[sx]$/, '') : mot);
 
+/** Une lettre oubliée, en trop, changée ou inversée avec sa voisine. */
+export function uneFaute(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  const [x, y] = [a.slice(i), b.slice(i)];
+  return x.slice(1) === y || x === y.slice(1) || x.slice(1) === y.slice(1) || (x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
 export function chercher(aliments: readonly Aliment[], demande: string, combien = 30): LigneAliment[] {
+  const exacts = chercherExact(aliments, demande, combien);
+  if (exacts.length) return exacts;
+  const mots = simple(demande).split(' ').filter((m) => m.length > 1 && !VIDES.has(m));
+  // « riz poulet » : deux aliments, pas un. On propose les premiers de chacun.
+  if (mots.length > 1) {
+    const par = mots.map((m) => chercher(aliments, m, 6));
+    return [...new Set(Array.from({ length: 6 }, (_, i) => par.map((l) => l[i])).flat())].filter((x) => x !== undefined).slice(0, combien);
+  }
+  const mot = racine(mots[0] ?? '');
+  if (mot.length < 4) return [];
+  // « beure » : le mot de la table le plus courant à une faute près, en gardant la première lettre.
+  const proches = new Map<string, number>();
+  for (const { cherche } of aliments) for (const [i, x] of cherche.split(' ').entries()) if (x[0] === mot[0] && uneFaute(mot, racine(x))) proches.set(x, (proches.get(x) ?? 0) + (i === 0 ? 5 : 1));
+  const mieux = [...proches].sort((a, b) => b[1] - a[1])[0];
+  return mieux ? chercherExact(aliments, mieux[0], combien) : [];
+}
+
+function chercherExact(aliments: readonly Aliment[], demande: string, combien: number): LigneAliment[] {
   const entiers = simple(demande).split(' ').filter((m) => m && !VIDES.has(m));
   const mots = entiers.map(racine);
   if (mots.join('').length < 2) return [];

@@ -269,7 +269,7 @@ function ParMuscle({ historique }: { historique: SeanceFaite[] }) {
   const echelle = Math.max(ZONE[1] + 4, ...semaine.map((v) => v.series));
 
   return (
-    <Section titre="Séries dures cette semaine">
+    <Section titre="Séries dures, 7 derniers jours">
       <div class="carte">
         <ul class="zones">
           {semaine.map((v) => {

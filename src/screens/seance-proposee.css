@@ -48,6 +48,6 @@
 }
 
 /* L'exercice qui bloque l'enregistrement se désigne tout seul. */
-.apres__exo[data-fautif='true'] .champ__saisie {
+.champ[data-fautif='true'] .champ__saisie {
   border-color: var(--corail);
 }

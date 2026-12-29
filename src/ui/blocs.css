@@ -241,7 +241,7 @@ details[open] > summary svg:last-child {
 /* Aussi précis que les deux règles du pied d'écran : sinon l'annonce s'étire du haut jusqu'en bas. */
 body:has(.feuille) .shell .annonce {
   bottom: auto;
-  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  top: calc(var(--haut-sur) + 12px);
 }
 
 @keyframes annonce-entree {
@@ -355,4 +355,13 @@ body:has(.feuille) .shell .annonce {
 /* Dans une feuille, l'anneau de focus se fait couper par le bord : il rentre. */
 .feuille .champ__saisie:focus-visible {
   outline-offset: -2px;
+}
+
+/* Une carte qui s'ouvre le dit en vert, comme tout ce qui se touche. */
+.voir {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--t-menu);
+  color: var(--vert);
 }

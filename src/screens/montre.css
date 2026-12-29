@@ -59,3 +59,14 @@
   display: inline-block !important;
   vertical-align: -3px;
 }
+
+.exemple {
+  margin: 8px 0;
+  padding: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: var(--r-s);
+  background: var(--carte-haute);
+  font: 12px/1.7 ui-monospace, Menlo, monospace;
+  color: var(--blanc);
+}

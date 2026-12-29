@@ -1,10 +1,10 @@
 import { enregistrerRepas, repas, supprimerRepas } from './magasin';
-import { indexer, type Aliment, type LigneAliment } from './nutrition';
+import { MOMENTS, indexer, type Aliment, type LigneAliment } from './nutrition';
 import { cleJour, midi, minuteDuJour, type Portion, type Repas } from './suivi';
 
 /** Ce qu'on fait avec les repas : ajouter, corriger, revenir en arrière. */
 
-export const MOMENTS = ['Petit-déjeuner', 'Déjeuner', 'Collation', 'Dîner'];
+export { MOMENTS };
 const HEURES = [8 * 60, 12 * 60 + 30, 16 * 60 + 30, 20 * 60];
 
 export const momentDe = (t: number): string => {

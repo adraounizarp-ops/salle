@@ -4,7 +4,7 @@ import { Jours } from '../charts/Jours';
 import { Nuit } from '../charts/Nuit';
 import { aujourdhui, mesEffets, monCoucher, profilActif } from '../data/etat';
 import { MARGE_NUIT, dette } from '../data/forme';
-import { enregistrerProfil, jours, noterSommeil, remettreJour } from '../data/magasin';
+import { enregistrerProfil, jours, noterSommeil, remettreJour, reprendreMesure } from '../data/magasin';
 import { dateLongue } from '../data/selection';
 import { decaler, heures, horloge, midi, moyenne } from '../data/suivi';
 import { annoncer } from '../ui/Annonce';
@@ -38,10 +38,11 @@ export function Sommeil({ noter }: { noter?: boolean }) {
               <div class="grand grand--moyen">{heures(j.sommeil)}</div>
               <p class="texte">
                 {Math.abs(ecart) < MARGE_NUIT ? `Ton besoin de ${heures(p.besoinSommeil)} est couvert, à ${MARGE_NUIT} min près : c’est la précision de la montre.` : ecart < 0 ? <><span class="bas">{heures(ecart)} de moins</span> que ton besoin de {heures(p.besoinSommeil)}.</> : `${heures(ecart)} de plus que ton besoin de ${heures(p.besoinSommeil)}.`}
-                {j.aLaMain && ' Notée à la main.'}
+                {j.aLaMain && (j.corrigee ? ' Corrigée à la main.' : ' Notée à la main.')}
               </p>
               {j.segments && <div class="espace"><Nuit segments={j.segments} /></div>}
               <button type="button" class="lien" onClick={() => setFeuille(true)}>Corriger</button>
+              {j.mesure && <button type="button" class="lien" onClick={() => void reprendreMesure(j.id)}>Reprendre la mesure de la montre, {heures(j.mesure.sommeil)}</button>}
             </>
           ) : (
             <>
@@ -71,7 +72,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
           </div>
           <details>
             <summary class="lien">Comment c'est calculé</summary>
-            <p class="texte">Lever moins besoin, moins 15 minutes pour s'endormir. Avec du retard, 15 minutes plus tôt par heure manquante, 30 au maximum : au-delà, personne ne s'y tient. Une nuit à moins de 20 minutes de ton besoin ne compte pas comme un retard, la montre n'est pas plus précise. Pour le café, 8 h 45 avant le coucher : c'est un repère prudent, la sensibilité change beaucoup d'une personne à l'autre. Cette appli ne peut pas te réveiller : garde l'alarme de ta montre.</p>
+            <p class="texte">Lever moins besoin, moins 15 minutes pour s'endormir. Avec du retard, 15 minutes plus tôt par heure entière manquante, 30 au maximum : au-delà, personne ne s'y tient. Une nuit à moins de 20 minutes de ton besoin ne compte pas comme un retard, la montre n'est pas plus précise. Pour le café, 8 h 45 avant le coucher : c'est un repère prudent, la sensibilité change beaucoup d'une personne à l'autre. Cette appli ne peut pas te réveiller : garde l'alarme de ta montre.</p>
           </details>
         </div>
 
@@ -153,6 +154,7 @@ function NoterNuit({ onFermer }: { onFermer: () => void }) {
           <input class="champ__saisie" type="time" value={duree} onInput={(e) => setDuree((e.target as HTMLInputElement).value)} />
         </label>
         {!valide && <p class="erreur" role="alert">Entre 30 minutes et 16 heures.</p>}
+        {jours.value.find((x) => x.id === id)?.segments && <p class="gris">Les phases vues par la montre ne correspondront plus à cette durée : elles seront mises de côté, et tu pourras les reprendre.</p>}
       </div>
     </Feuille>
   );

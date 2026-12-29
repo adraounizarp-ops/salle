@@ -111,7 +111,7 @@ function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { p
     <Feuille
       titre={main ? 'À la main' : portion.nom}
       onFermer={onFermer}
-      pied={<button type="button" class="bouton bouton--vert bouton--plein" disabled={!p} onClick={async () => { const annuler = await ajouter(jour, moment, [p!]); annoncer(`Ajouté au ${moment.toLowerCase()}`.replace('au collation', 'à la collation'), annuler); onAjoute(); }}>Ajouter{p ? `, ${formatNombre(p.kcal)} kcal` : ''}</button>}
+      pied={<button type="button" class="bouton bouton--vert bouton--plein" disabled={!p} onClick={async () => { const annuler = await ajouter(jour, moment, [p!]); annoncer(moment === 'Collation' ? 'Ajouté à la collation' : `Ajouté au ${moment.toLowerCase()}`, annuler); onAjoute(); }}>Ajouter{p ? `, ${formatNombre(p.kcal)} kcal` : ''}</button>}
     >
       <div class="pile">
         {main ? (

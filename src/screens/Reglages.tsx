@@ -37,6 +37,7 @@ export function Reglages({
 }: Props) {
   const [message, setMessage] = useState<{ ton: 'ok' | 'erreur'; texte: string } | null>(null);
   const [aEffacer, setAEffacer] = useState(false);
+  const [charge, setCharge] = useState(false);
   const [aRemplacer, setARemplacer] = useState<File | null>(null);
   const fichier = useRef<HTMLInputElement>(null);
 
@@ -253,7 +254,7 @@ export function Reglages({
 
       <Section titre="Données">
         <div class="carte">
-          {carnetVide() && (
+          {(charge || carnetVide()) && (
             <>
               <p class="prose">
                 Pour voir l'app remplie : trois mois de séances et un mois de nuits et de repas inventés.
@@ -262,9 +263,10 @@ export function Reglages({
               <button
                 type="button"
                 class="bouton bouton--fantome bouton--plein reglages__espace"
-                onClick={() => void onDemonstration()}
+                disabled={charge}
+                onClick={() => { setCharge(true); void onDemonstration().finally(() => setCharge(false)); }}
               >
-                Charger des données d'essai
+                {charge ? 'Chargement, quelques secondes…' : "Charger des données d'essai"}
               </button>
             </>
           )}

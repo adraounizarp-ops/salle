@@ -33,9 +33,12 @@ import { SeanceDetail } from '../screens/SeanceDetail';
 import { SeanceEditeur } from '../screens/SeanceEditeur';
 import { SeanceProposee } from '../screens/SeanceProposee';
 import { ApresCoup } from '../screens/ApresCoup';
+import { ignorerDoubleTouche } from './doubletouche';
 import { aller, allerOnglet, apparier, chemin, ongletDe, remplacer, retour } from './routeur';
 import '../ui/blocs.css';
 import './shell.css';
+
+ignorerDoubleTouche();
 
 /**
  * La coquille : elle choisit l'écran et relaie les actions vers le magasin.
@@ -262,9 +265,10 @@ export function Shell() {
           modeles={modeles.value}
           onRetour={retour}
           onRefaire={() => {
-            // Modèle supprimé ou séance libre : on repart des exercices faits.
-            const m = modeles.value.find((x) => x.id === s.modeleId) ?? modeleDe(s);
-            demarrerModele(m);
+            // « Cette séance » : les exercices faits ce jour-là. Le modèle ne sert que s'il a exactement les mêmes.
+            const m = modeles.value.find((x) => x.id === s.modeleId);
+            const memes = m && m.lignes.map((l) => l.slug).join() === s.exercices.map((e) => e.slug).join();
+            demarrerModele(memes ? m : modeleDe(s));
           }}
           onSupprimer={async () => {
             await magasin.supprimerSeance(s.id);

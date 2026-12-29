@@ -134,8 +134,10 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   const assez = lourdes.length >= Math.min(l.series, 3);
 
   if (f.type !== 'charge_reps') {
-    const plus = Math.max(bas, reps + pasEffort(f.type));
-    return { ...base, reps: [Math.min(bas, plus), Math.max(haut, plus)], charge, vise: plus, sens: 'tient', raison: `${effort(f.type, reps)} la dernière fois : vise ${effort(f.type, plus)}.` };
+    // Un temps mal arrêté ne fait pas l'exercice : pour une durée, on part de la série du milieu.
+    const tenu = pasEffort(f.type) > 1 ? p.series.map((s) => s.reps).sort((a, b) => a - b)[Math.floor(p.series.length / 2)] : reps;
+    const plus = Math.max(bas, tenu + pasEffort(f.type));
+    return { ...base, reps: [Math.min(bas, plus), Math.max(haut, plus)], charge, vise: plus, sens: 'tient', raison: `${effort(f.type, tenu)} la dernière fois : vise ${effort(f.type, plus)}.`.replace('..', '.') };
   }
   if (reps >= haut && assez && !dur) {
     // Epley dans l'autre sens : plus lourd, on perd une ou deux répétitions, et c'est normal.
@@ -253,8 +255,9 @@ export function proposer(
   const depuis = derniere ? joursEntre(derniere.date, maintenant) : null;
   const montees = lignes.filter((l) => l.sens === 'monte').length;
   const morceaux: string[] = [];
-  if (fatigue) morceaux.push(`Ta forme est à ${forme.score}, donc basse même en comptant sa marge${version === 'legere' ? ' : on allège.' : '. La version légère serait plus sage.'}`);
-  if (repos !== undefined && repos < 0.5 && depuis !== 0 && !reposConseille(forme)) morceaux.push('Tes muscles sont encore fatigués : te reposer aujourd’hui est aussi un bon choix.');
+  if (fatigue) morceaux.push(`Ta forme est à ${forme.score}, donc basse même en comptant sa marge${version === 'legere' ? ' : on allège.' : '. La version légère serait plus sage.'}${forme.score < 35 && !reposConseille(forme) ? ' Te reposer est aussi un bon choix.' : ''}`);
+  const dejaBouge = historique.some((s) => !estSport(s) && joursEntre(s.date, maintenant) === 0);
+  if (repos !== undefined && repos < 0.5 && !dejaBouge && !reposConseille(forme)) morceaux.push('Tes muscles sont encore fatigués : te reposer aujourd’hui est aussi un bon choix.');
   if (depuis === null) morceaux.push('Première fois : garde 2 répétitions en réserve.');
   else morceaux.push(depuis === 0 ? 'Déjà faite aujourd’hui.' : `Faite ${depuis === 1 ? 'hier' : `il y a ${depuis} jours`}${repos !== undefined ? (repos >= 0.95 ? ', muscles reposés' : `, muscles reposés à ${Math.round(repos * 20) * 5} %`) : ''}.`);
   if (version === 'legere') morceaux.push(lignes.some((l) => l.avant !== null) ? 'Une série de moins par exercice, et environ 10 % moins lourd, au cran près.' : 'Une série de moins par exercice.');
@@ -296,7 +299,7 @@ export function bilan(historique: readonly SeanceFaite[], modeles: readonly Mode
   if (sommeil && sommeil.manque >= 60) vie.push({ sens: 'bas', titre: `${heures(sommeil.manque)} de sommeil en retard`, detail: `Sur tes ${sommeil.nuits} dernières nuits. Ce soir, au lit à ${sommeil.coucher}.` });
   if (repas && Math.abs(repas.ecart) >= repas.besoin * 0.1) {
     const kcal = `${formatNombre(Math.abs(repas.ecart))} kcal`;
-    vie.push({ sens: repas.ecart < 0 ? 'bas' : 'note', titre: repas.ecart < 0 ? `Il manque ${kcal} par jour` : `${kcal} de trop par jour`, detail: `En moyenne, sur ${compter(repas.jours, 'jour noté', 'jours notés')}` });
+    vie.push({ sens: repas.ecart < 0 ? 'bas' : 'note', titre: repas.ecart < 0 ? `Il manque ${kcal} par jour` : `${kcal} de trop par jour`, detail: `En moyenne sur ${compter(repas.jours, 'jour noté', 'jours notés')}, si rien n’y manque` });
   }
   if (!historique.length) {
     return { titre: 'Pas encore de séance à analyser', constats: [{ sens: 'note', titre: 'Fais une première séance', detail: 'Ensuite, tu verras ici ce qui monte et ce qui bloque.' }, ...vie] };
@@ -342,9 +345,9 @@ export function bilan(historique: readonly SeanceFaite[], modeles: readonly Mode
   const reste = Math.max(0, joursVises - semaine.length);
   if (reste) constats.push({ sens: 'note', titre: `${semaine.length} séance${semaine.length > 1 ? 's' : ''} sur ${joursVises} en 7 jours`, detail: reste === 1 ? 'Encore une pour tenir ton rythme' : `Encore ${reste} pour tenir ton rythme` });
 
-  const titre = semaine.length === 0 ? 'Aucune séance cette semaine'
+  const titre = semaine.length === 0 ? 'Aucune séance en 7 jours'
     : coince ? (montees.length ? `${compter(montees.length, 'exercice monte', 'exercices montent')}, ${compter(coinces.length, 'stagne', 'stagnent')}` : `${compter(coinces.length, 'exercice stagne', 'exercices stagnent')}`)
-    : montees.length ? 'Tes charges montent' : `${semaine.length} séance${semaine.length > 1 ? 's' : ''} cette semaine`;
+    : montees.length ? 'Tes charges montent' : `${semaine.length} séance${semaine.length > 1 ? 's' : ''} en 7 jours`;
   return { titre, constats: constats.slice(0, 5) };
 }
 

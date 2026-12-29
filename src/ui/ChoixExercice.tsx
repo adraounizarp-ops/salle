@@ -35,6 +35,11 @@ const pertinence = (e: FicheExercice, demande: string) => {
   return Math.min(place(fr), place(en) + 0.5) * 100 + fr.length;
 };
 
+/** Même muscle, même façon de compter, même matériel : ce qui remplace vraiment. Un étirement ne remplace pas un tirage. */
+const affinite = (e: FicheExercice, f: FicheExercice, connu: boolean) =>
+  (e.muscle === f.muscle ? 6 : f.secondaires.includes(e.muscle) || e.secondaires.includes(f.muscle) ? 2 : 0) + (e.type === f.type ? 3 : 0) + (e.materiel === f.materiel ? 2 : 0)
+  + e.secondaires.filter((m) => f.secondaires.includes(m)).length + (connu ? 2 : 0) - (e.etirement !== f.etirement ? 8 : 0) - (e.materiel === 'Élastique' && f.materiel !== 'Élastique' ? 2 : 0);
+
 /** Au-delà, la liste ne sert plus à rien : on affine la recherche. */
 const PLAFOND = 80;
 
@@ -47,6 +52,8 @@ interface Props {
   onFermer: () => void;
   /** Remplacer un développé couché : on ouvre sur les pectoraux. */
   groupeInitial?: string;
+  /** L'exercice à remplacer : ceux qui lui ressemblent passent devant. */
+  proche?: string;
   /** Texte du bouton de sortie, quand on en choisit plusieurs d'affilée. */
   fermer?: string;
 }
@@ -62,7 +69,7 @@ interface Props {
  * et le matériel : l'exercice vu sur une vidéo en anglais se retrouve sans
  * traduire, et « poulie » ramène tout ce qui s'y accroche.
  */
-export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, groupeInitial, fermer = 'Fermer' }: Props) {
+export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, groupeInitial, proche, fermer = 'Fermer' }: Props) {
   const [texte, setTexte] = useState('');
   const [groupe, setGroupe] = useState<string | null>(groupeInitial ?? null);
 
@@ -90,8 +97,10 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, g
   const resultats = useMemo(() => {
     const deja = new Set(repertoire.map((e) => e.slug));
     const l = EXERCICES.filter((e) => e.materiel !== 'Sport' && !deja.has(e.slug) && correspond(e));
-    return (q ? l.sort((a, b) => pertinence(a, q) - pertinence(b, q)) : l).slice(0, PLAFOND);
-  }, [correspond, repertoire, q]);
+    if (q) l.sort((a, b) => pertinence(a, q) - pertinence(b, q));
+    else if (proche) l.sort((a, b) => affinite(b, fiche(proche), connus.includes(b.slug)) - affinite(a, fiche(proche), connus.includes(a.slug)));
+    return l.slice(0, PLAFOND);
+  }, [correspond, repertoire, q, proche]);
 
   const ligne = (e: FicheExercice) => {
     const deja = dejaLa.includes(e.slug);

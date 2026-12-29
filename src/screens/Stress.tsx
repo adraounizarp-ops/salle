@@ -2,8 +2,8 @@ import { useEffect, useState } from 'preact/hooks';
 import { aller, retour } from '../app/routeur';
 import { CourbeJour } from '../charts/CourbeJour';
 import { energieDuJour, laForme, maintenant, stressDuJour, reveil } from '../data/etat';
-import { motStress } from '../data/stress';
-import { minuteDuJour, moyenne } from '../data/suivi';
+import { motStress, moyenneStress } from '../data/stress';
+import { minuteDuJour } from '../data/suivi';
 import { Ecran } from '../ui/Ecran';
 import { Feuille } from '../ui/Feuille';
 import { Icone } from '../ui/Icone';
@@ -15,16 +15,16 @@ export function Stress() {
   const e = energieDuJour.value;
   const debut = Math.floor(reveil.value / 60) * 60;
   const fin = Math.max(debut + 360, minuteDuJour(maintenant.value));
-  const moy = s.length ? Math.round(moyenne(s.map((x) => x.stress))) : null;
+  const moy = moyenneStress(s);
 
   return (
     <Ecran titre="Stress et énergie" sous="Deux estimations faites avec ton pouls, pas des mesures médicales." onRetour={retour}>
       <div class="pile">
         <div class="bloc">
-          {moy !== null ? (
+          {s.length > 0 ? (
             <>
               <CourbeJour titre="Stress" points={s.map((x) => ({ minute: x.minute, valeur: x.stress }))} ecrire={(v) => `${v}, ${motStress(v)}`} debut={debut} fin={fin} />
-              <p class="texte espace">Moyenne <strong>{moy}</strong>, {motStress(moy)}. Un café, un escalier ou un repas lourd font aussi monter la courbe.</p>
+              <p class="texte espace">{moy === null ? 'Trop peu de relevés pour une moyenne : il en faut trois, à une demi-heure d’écart.' : <>Moyenne <strong>{moy}</strong>, {motStress(moy)}. Un café, un escalier ou un repas lourd font aussi monter la courbe.</>}</p>
             </>
           ) : (
             <>
@@ -38,7 +38,7 @@ export function Stress() {
         {laForme.value && e.length > 0 && (
           <div class="bloc">
             <CourbeJour titre="Énergie" points={e.map((x) => ({ minute: x.minute, valeur: x.energie }))} ecrire={(v) => `${v} sur 100`} debut={debut} fin={fin} />
-            <p class="texte espace">Elle part de ta forme, {laForme.value.score}, au réveil. Chaque demi-heure coûte 1 à 3 points selon le stress, chaque série de musculation un demi-point.</p>
+            <p class="texte espace">Elle part de ta forme, {laForme.value.score}, au réveil. Chaque demi-heure coûte 1 à 3 points selon le stress, chaque série de musculation un demi-point, un sport un point toutes les 10 minutes.</p>
           </div>
         )}
 

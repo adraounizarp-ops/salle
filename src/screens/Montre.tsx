@@ -28,6 +28,12 @@ const BLOCS = [
   ] },
 ];
 
+/** Ce que le raccourci doit produire : de quoi comparer quand ça ne marche pas. */
+const EXEMPLE = `sommeil;Profond;2026-12-28T23:41:00+01:00;2026-12-29T00:12:00+01:00
+sommeil;Léger;2026-12-29T00:12:00+01:00;2026-12-29T01:20:00+01:00
+vfc;54;2026-12-29T03:10:00+01:00
+repos;56;2026-12-29T06:50:00+01:00`;
+
 export function Montre() {
   const [texte, setTexte] = useState('');
   const [recu, setRecu] = useState<Reception | null>(null);
@@ -73,6 +79,7 @@ export function Montre() {
           {recu && recu.lues > 0 && (
             <div class="espace" role="status">
               <p><strong>{formatNombre(recu.lues)} {pluriel(recu.lues, 'relevé')}</strong> sur {recu.jours.length} {pluriel(recu.jours.length, 'jour')}.</p>
+              {recu.remplacees?.map((x) => <p key={x.id} class="texte">La nuit du {dateLongue(new Date(midi(x.id)))}, notée à la main à {heures(x.avant)}, est remplacée par celle de la montre.</p>)}
               <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => { annoncer('Journée à jour'); allerOnglet('/'); }}>Voir ma forme</button>
             </div>
           )}
@@ -112,6 +119,11 @@ export function Montre() {
             <li>À la fin : une action <strong>Texte</strong> qui réunit tous les « Résultats de la répétition », puis <strong>Copier dans le presse-papiers</strong>.</li>
             <li>Lance-le, accepte l'accès à Santé, reviens ici et touche « Recevoir ma journée ».</li>
           </ol>
+          <div class="espace">
+            <h3 class="bloc__titre">Une nuit, une fois remplie</h3>
+            <pre class="exemple">{EXEMPLE}</pre>
+            <p class="texte">« Valeur » est ce que Santé a mesuré : la phase pour le sommeil, un nombre pour le reste. Une ligne par relevé, séparée par des points-virgules.</p>
+          </div>
           {BLOCS.map((b) => (
             <div key={b.titre} class="espace">
               <h3 class="bloc__titre">{b.titre}</h3>

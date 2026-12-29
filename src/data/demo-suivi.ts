@@ -48,7 +48,7 @@ export function suiviDeDemonstration(maintenant: number): { jours: Jour[]; repas
     const id = decaler(aujourdhui, -i);
     const minuit = midi(id) - 12 * HEURE;
     const tard = veille.includes('Jeu vidéo le soir') ? 32 : 0;
-    const cafe = veille.includes('Café après 16 h') ? 18 : 0;
+    const cafe = veille.includes('Café l’après-midi') ? 18 : 0;
     const coucher = minuit - 25 * MINUTE + (h() * 40 + tard + cafe) * MINUTE;
     const lever = minuit + (415 + h() * 20) * MINUTE;
 
@@ -80,9 +80,9 @@ export function suiviDeDemonstration(maintenant: number): { jours: Jour[]; repas
       pas: Math.round((5200 + h() * 5200) * part), actif: Math.round((430 + h() * 260) * part), basal: Math.round(1740 * (fin / 1435)), vo2: Math.round((43.2 + (34 - i) * 0.03) * 10) / 10,
     });
 
-    const faites = HABITUDES_DE_DEPART.filter((n) => ({ 'Café après 16 h': h() < 0.35, 'Jeu vidéo le soir': h() < 0.4, 'Sport le soir': h() < 0.4, Alcool: h() < 0.12, 'Écran au lit': h() < 0.5, 'Dîner après 21 h': h() < 0.2 })[n]);
+    const faites = HABITUDES_DE_DEPART.filter((n) => ({ 'Café l’après-midi': h() < 0.35, 'Jeu vidéo le soir': h() < 0.4, 'Sport le soir': h() < 0.4, Alcool: h() < 0.12, 'Écran au lit': h() < 0.5, 'Dîner après 21 h': h() < 0.2 })[n]);
     veille = faites;
-    const cafes = [8.2, 13.6].concat(faites.includes('Café après 16 h') ? [16.6] : []).map((x) => minuit + x * HEURE).filter((x) => x < maintenant);
+    const cafes = [8.2, 13.6].concat(faites.includes('Café l’après-midi') ? [16.6] : []).map((x) => minuit + x * HEURE).filter((x) => x < maintenant);
     journal.push({ id, cafes, eau: Math.min(225, Math.floor(fin / 180) * 25), ...(i > 0 ? { habitudes: faites, repondu: true } : {}) });
 
     for (const p of PLATS) {

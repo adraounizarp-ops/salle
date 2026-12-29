@@ -39,6 +39,9 @@ interface Props {
   avecSon: boolean;
 }
 
+/** Les secondes tenues depuis le départ du chrono. */
+const tenu = (depart: number) => Math.max(1, Math.round((Date.now() - depart) / 1000));
+
 export function Execution({ seance, connus, onChangement, onQuitter, onAbandonner, onTerminer, avecSon }: Props) {
   const [iExo, setIExo] = useState(() => {
     const garde = seance.exo ?? -1;
@@ -180,9 +183,11 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
     setPave(null);
     setBrouillon(null);
     const suite = exo.series.map((s, j) => {
-      if (j === iSerie) return { ...s, rpe, faite: true };
+      // Le chrono tourne encore : c'est le temps tenu qui compte, pas l'objectif.
+      if (j === iSerie) return { ...s, ...(depart !== null ? { reps: tenu(depart) } : {}), rpe, faite: true };
       return s;
     });
+    setDepart(null);
     if (reprise !== null) {
       ecrireSeries(suite);
       setReprise(null);
@@ -345,8 +350,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                   />
                 )}
                 <Valeur
-                  valeur={pave === 'reps' && brouillon !== null ? brouillon || '0' : formatCharge(active.reps / facteur)}
-                  unite={facteur === 60 ? pluriel(active.reps / 60, 'minute') : enSecondes(f.type) ? 'secondes' : pluriel(active.reps, 'répétition')}
+                  valeur={depart !== null ? String(tenu(depart)) : pave === 'reps' && brouillon !== null ? brouillon || '0' : formatCharge(active.reps / facteur)}
+                  unite={facteur === 60 ? pluriel(active.reps / 60, 'minute') : enSecondes(f.type) ? (depart !== null ? `s, objectif ${active.reps}` : 'secondes') : pluriel(active.reps, 'répétition')}
                   choisi={pave === 'reps'}
                   pas={pasReps / facteur}
                   nom={enSecondes(f.type) ? 'la durée' : 'les répétitions'}
@@ -357,10 +362,10 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                 {f.type === 'duree' && (
                   <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => {
                     if (depart === null) return setDepart(Date.now());
-                    majActive({ reps: Math.max(1, Math.round((Date.now() - depart) / 1000)) });
+                    majActive({ reps: tenu(depart) });
                     setDepart(null);
                   }}>
-                    {depart === null ? 'Lancer le chrono' : `Arrêter à ${Math.max(0, Math.round((Date.now() - depart) / 1000))} s`}
+                    {depart === null ? 'Lancer le chrono' : 'Arrêter le chrono'}
                   </button>
                 )}
                 {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge, reglages.value.barre, reglages.value.disques.length ? reglages.value.disques : undefined)}</p>}

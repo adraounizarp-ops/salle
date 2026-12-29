@@ -53,7 +53,7 @@ export function resume(question: string): string {
   const d = maDette.value;
   const l: string[] = [];
 
-  l.push(`Mon objectif : ${OBJECTIFS[p.objectif]}, ${p.joursParSemaine} séances par semaine.${dernierPoids.value ? ` Poids : ${formatCharge(dernierPoids.value)} kg.` : ''}`, '');
+  l.push(`Mon objectif : ${OBJECTIFS[p.objectif]}, ${p.joursParSemaine} ${pluriel(p.joursParSemaine, 'séance')} par semaine.${dernierPoids.value ? ` Poids : ${formatCharge(dernierPoids.value)} kg.` : ''}`, '');
   if (f) {
     l.push(`FORME : ${f.score}/100 à ${f.marge} près`);
     for (const x of f.parts) l.push(`- ${x.nom} ${Math.round(x.points)}/${x.sur} : ${x.detail}`);
@@ -77,7 +77,7 @@ export function resume(question: string): string {
   if (r) l.push('', `REPAS : ${formatNombre(r.kcal)} kcal et ${r.p} g de protéines par jour, sur ${r.jours} ${pluriel(r.jours, 'jour noté', 'jours notés')}${b ? `. Besoin calculé : ${formatNombre(b.kcal)} kcal et ${b.p} g` : ''}`);
   const jnl = journal.value.filter((e) => e.id >= debut && e.repondu);
   if (jnl.length) l.push('', `HABITUDES sur ${jnl.length} ${pluriel(jnl.length, 'soir')} : ${habitudes.value.map((h) => [h, jnl.filter((e) => e.habitudes?.includes(h)).length] as const).filter(([, n]) => n > 0).map(([h, n]) => `${h} ${n} fois`).join(', ') || 'aucune cochée'}`);
-  l.push('', `BILAN DE L'APPLI : ${monBilan().constats.map((c) => `${c.titre}, ${c.detail}`).join(' ; ')}`);
+  l.push('', `BILAN DE L'APPLI : ${monBilan().constats.map((c) => `${c.titre}, ${c.detail.replace(/\.$/, '')}`).join(' ; ')}`);
   l.push('', question.trim() ? `Ma question : ${question.trim()}` : 'Dis-moi ce que tu remarques, ce que tu changerais en premier, et ce que ces chiffres ne permettent pas de dire.');
   return l.join('\n');
 }

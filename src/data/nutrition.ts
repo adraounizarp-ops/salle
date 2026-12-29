@@ -28,13 +28,16 @@ export function depenseRepos(profil: Profil, poids: number, annee: number): numb
   return Math.round(10 * poids + 6.25 * profil.taille - 5 * (annee - profil.anneeNaissance) + (profil.sexe === 'h' ? 5 : -161));
 }
 
+/** Jours complets de montre avant de quitter la formule : trop peu, et une journée calme ferait chuter la cible. */
+export const JOURS_MONTRE = 5;
+
 /** `mesuree` : dépense totale moyenne vue par la montre sur les jours complets récents. */
 export function besoins(profil: Profil, poids: number | undefined, annee: number, mesuree?: { kcal: number; jours: number }): Besoins | null {
   if (!poids) return null;
   const repos = depenseRepos(profil, poids, annee);
   if (repos === null) return null;
 
-  const parMontre = mesuree && mesuree.jours >= 3 && mesuree.kcal > repos ? mesuree : null;
+  const parMontre = mesuree && mesuree.jours >= JOURS_MONTRE && mesuree.kcal > repos ? mesuree : null;
   const facteur = 1.4 + 0.05 * borner(profil.joursParSemaine, 0, 6);
   const depense = Math.round(parMontre ? parMontre.kcal : repos * facteur);
   const ajustement = AJUSTEMENT[profil.objectif];

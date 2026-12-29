@@ -4,7 +4,7 @@ import { dette, endormissement, forme, formeHabituelle, heureDuCoucher, minuteDu
 import { proposables } from './programme';
 import { fiche, kcalDuSport } from './modele';
 import { habitudes, historique, journal, jours, mesures, modeles, profil, repas } from './magasin';
-import { besoins, duJour, totaux } from './nutrition';
+import { JOURS_MONTRE, besoins, duJour, totaux } from './nutrition';
 import { courbeEnergie, courbeStress } from './stress';
 import { PROFIL_PAR_DEFAUT, cleJour, decaler, minuteDuJour, moyenne } from './suivi';
 import { estSport, seriesSeance } from './selection';
@@ -78,6 +78,8 @@ const depenseMesuree = computed(() => {
 });
 
 export const mesBesoins = computed(() => besoins(profilActif.value, dernierPoids.value, new Date(maintenant.value).getFullYear(), depenseMesuree.value));
+/** Les premiers jours où la cible vient de la montre et plus de la formule : elle a bougé, on le dit. */
+export const cibleDeMontre = computed(() => sportDejaCompte.value && (depenseMesuree.value?.jours ?? 99) < JOURS_MONTRE + 3);
 /** La montre compte déjà le sport dans sa moyenne : le noter ne change pas le besoin. */
 export const sportDejaCompte = computed(() => !!mesBesoins.value && !mesBesoins.value.origine.startsWith('Repos'));
 /** Le besoin d'un jour précis : un sport noté ce jour-là s'y ajoute. La montre, elle, l'a déjà compté dans sa moyenne. */

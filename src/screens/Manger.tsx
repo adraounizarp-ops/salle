@@ -120,7 +120,7 @@ export function Manger({ jour }: { jour: string }) {
 
       <Section titre="Repas notés">
         {du.length === 0 ? (
-          <p class="texte">{jour === auj ? 'Rien pour l’instant.' : 'Rien de noté ce jour-là.'} {h.length === 0 && 'Chaque repas noté te sera reproposé les jours suivants, en un geste.'}</p>
+          <p class="texte">{jour === auj ? 'Rien pour l’instant.' : 'Aucun repas.'} {h.length === 0 && 'Chaque repas noté te sera reproposé les jours suivants, en un geste.'}</p>
         ) : (
           <ul class="bloc bloc--lignes">
             {du.map((x) => (

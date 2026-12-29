@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { fiche } from '../data/modele';
 import { Icone } from './Icone';
 import './illustration.css';
 
@@ -15,6 +16,7 @@ interface Props {
 const cache = new Map<string, Promise<string>>();
 
 function charger(slug: string, n: number): Promise<string> {
+  if (fiche(slug).materiel === 'Sport') return Promise.resolve('');
   const cle = `${slug}/${n}`;
   let p = cache.get(cle);
   if (!p) {

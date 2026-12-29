@@ -41,7 +41,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
                 {j.aLaMain && ' Notée à la main.'}
               </p>
               {j.segments && <div class="espace"><Nuit segments={j.segments} /></div>}
-              {!j.segments && <button type="button" class="lien" onClick={() => setFeuille(true)}>Corriger</button>}
+              <button type="button" class="lien" onClick={() => setFeuille(true)}>Corriger</button>
             </>
           ) : (
             <>
@@ -71,7 +71,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
           </div>
           <details>
             <summary class="lien">Comment c'est calculé</summary>
-            <p class="texte">Lever moins besoin, moins 15 minutes pour s'endormir. Avec du retard, 15 minutes plus tôt par heure manquante, une heure au maximum. Pour le café, 8 h 45 avant le coucher : c'est un repère prudent, la sensibilité change beaucoup d'une personne à l'autre. Cette appli ne peut pas te réveiller : garde l'alarme de ta montre.</p>
+            <p class="texte">Lever moins besoin, moins 15 minutes pour s'endormir. Avec du retard, 15 minutes plus tôt par heure manquante, 30 au maximum : au-delà, personne ne s'y tient. Une nuit à moins de 20 minutes de ton besoin ne compte pas comme un retard, la montre n'est pas plus précise. Pour le café, 8 h 45 avant le coucher : c'est un repère prudent, la sensibilité change beaucoup d'une personne à l'autre. Cette appli ne peut pas te réveiller : garde l'alarme de ta montre.</p>
           </details>
         </div>
 

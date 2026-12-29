@@ -267,9 +267,11 @@ export async function noterSommeil(id: string, minutes: number | null): Promise<
   if (minutes === null) {
     delete j.sommeil;
     delete j.aLaMain;
+    delete j.corrigee;
   } else {
     j.sommeil = minutes;
     j.aLaMain = true;
+    if (ancien?.segments) j.corrigee = true;
     delete j.segments;
   }
   await db.ecrireJours([j]);

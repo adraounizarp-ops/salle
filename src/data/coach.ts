@@ -39,7 +39,7 @@ export function cran(slug: string, charge = Infinity): number {
   if (f.type !== 'charge_reps') return 0;
   if (f.materiel === 'Barre') return f.groupe === 'jambes' && charge >= 60 ? 5 : 2.5;
   if (f.materiel === 'Haltères' || f.materiel === 'Kettlebell') return charge < 10 ? 1 : 2;
-  return 2.5;
+  return f.groupe === 'jambes' && charge >= 100 && charge < Infinity ? 5 : 2.5;
 }
 
 export interface Passage { date: number; series: Serie[] }

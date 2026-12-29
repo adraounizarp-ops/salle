@@ -150,6 +150,7 @@ export function lireMaJournee(texte: string, maintenant = Date.now()): Reception
       if (phase === 'lit') continue; // être au lit n'est pas dormir
       if (!phase) { refuser('phase de sommeil inconnue'); continue; }
       if (dates.length < 2 || fin <= debut || fin - debut > 16 * HEURE) { refuser('durée illisible'); continue; }
+      if (dates[1] < dates[0]) { refuser('la fin est avant le début'); continue; }
       const k = cleNuit(debut);
       (nuits.get(k) ?? nuits.set(k, []).get(k)!).push({ debut, fin, phase });
       lues++;
@@ -255,7 +256,12 @@ export function fusionner(ancien: Jour | undefined, neuf: Jour): Jour {
     if (ancien[c] !== undefined || neuf[c] !== undefined) j[c] = Math.max(ancien[c] ?? 0, neuf[c] ?? 0);
   }
   if (ancien.pouls && neuf.pouls) j.pouls = [...new Map([...ancien.pouls, ...neuf.pouls])].sort((a, b) => a[0] - b[0]);
-  if (neuf.segments) {
+  if (ancien.corrigee) {
+    // Corrigée à la main après la montre : renvoyer la même nuit ne remet pas l'erreur.
+    j.sommeil = ancien.sommeil;
+    j.aLaMain = true;
+    delete j.segments;
+  } else if (neuf.segments) {
     if (ancien.segments) {
       j.segments = nettoyer([...ancien.segments, ...neuf.segments]);
       j.sommeil = dormi(j.segments);

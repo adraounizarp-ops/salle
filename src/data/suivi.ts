@@ -59,6 +59,8 @@ export interface Jour {
   respiration?: number;
   /** La nuit a été saisie à la main, pas mesurée. */
   aLaMain?: boolean;
+  /** Saisie par-dessus une nuit de la montre : elle garde la main sur les envois suivants. */
+  corrigee?: boolean;
   recuLe: number;
 }
 
@@ -106,7 +108,7 @@ export interface Analyse {
 }
 
 export const HABITUDES_DE_DEPART = [
-  'Café après 16 h',
+  'Café l’après-midi',
   'Alcool',
   'Dîner après 21 h',
   'Écran au lit',

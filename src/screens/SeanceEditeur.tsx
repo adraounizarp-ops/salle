@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { cran, passages } from '../data/coach';
 import { ligneNeuve } from '../data/magasin';
 import { effort, enSecondes, formatCharge, pasEffort, pluriel, produitTonnage } from '../data/metriques';
@@ -26,6 +26,13 @@ interface Props {
   onSupprimer?: () => void;
 }
 
+function lireBrouillon(cle: string): { nom: string; lignes: LigneModele[] } | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(cle) ?? 'null');
+    return x && typeof x.nom === 'string' && Array.isArray(x.lignes) ? x : null;
+  } catch { return null; }
+}
+
 export function SeanceEditeur({
   modele,
   historique,
@@ -35,14 +42,21 @@ export function SeanceEditeur({
   onEnregistrer,
   onSupprimer,
 }: Props) {
-  const [nom, setNom] = useState(modele.nom);
-  const [lignes, setLignes] = useState<LigneModele[]>(modele.lignes.map((l) => ({ ...l })));
+  const cle = `salle-brouillon-${nouvelle ? 'nouvelle' : modele.id}`;
+  const [depuis] = useState(() => lireBrouillon(cle));
+  const [nom, setNom] = useState(depuis?.nom ?? modele.nom);
+  const [lignes, setLignes] = useState<LigneModele[]>(depuis?.lignes ?? modele.lignes.map((l) => ({ ...l })));
   const [choix, setChoix] = useState(false);
   const [aSupprimer, setASupprimer] = useState(false);
   const [regle, setRegle] = useState<number | null>(null);
 
   const [aQuitter, setAQuitter] = useState(false);
   const change = nom.trim() !== modele.nom || JSON.stringify(lignes) !== JSON.stringify(modele.lignes);
+  // Appli fermée ou page rechargée : on retrouve la séance là où on l'a laissée.
+  useEffect(() => {
+    try { if (change) localStorage.setItem(cle, JSON.stringify({ nom, lignes })); else localStorage.removeItem(cle); } catch { /* stockage plein : le brouillon ne survivra pas, rien d'autre */ }
+  }, [nom, lignes]);
+  const oublier = () => { try { localStorage.removeItem(cle); } catch { /* sans effet */ } };
   const doublon = modeles.some((m) => m.id !== modele.id && m.nom.trim().toLowerCase() === nom.trim().toLowerCase());
   /** Charge de la dernière fois : le modèle n'a pas à redemander ce que l'historique sait. */
   const derniereCharge = (slug: string) => Math.max(0, ...(passages(historique, slug).at(-1)?.series.map((s) => s.charge) ?? []));
@@ -85,7 +99,7 @@ export function SeanceEditeur({
               type="button"
               class="bouton bouton--vert bouton--plein"
               disabled={!valide}
-              onClick={() => onEnregistrer({ ...modele, nom: nom.trim(), lignes })}
+              onClick={() => { oublier(); onEnregistrer({ ...modele, nom: nom.trim(), lignes }); }}
             >
               Enregistrer
             </button>
@@ -155,7 +169,7 @@ export function SeanceEditeur({
           texte="Elle disparaît de tes séances. Ce que tu as déjà fait reste dans l'historique."
           action="Supprimer la séance"
           icone="corbeille"
-          onConfirmer={onSupprimer}
+          onConfirmer={() => { oublier(); onSupprimer?.(); }}
           onFermer={() => setASupprimer(false)}
         />
       )}
@@ -165,7 +179,7 @@ export function SeanceEditeur({
           titre="Quitter sans enregistrer ?"
           texte="Tes changements sur cette séance seront perdus."
           action="Quitter"
-          onConfirmer={onAnnuler}
+          onConfirmer={() => { oublier(); onAnnuler(); }}
           onFermer={() => setAQuitter(false)}
         />
       )}

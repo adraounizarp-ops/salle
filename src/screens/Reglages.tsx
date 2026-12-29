@@ -240,7 +240,7 @@ export function Reglages({
             Tonnage = somme des <strong>répétitions × charge</strong> sur les séries de travail.
           </p>
           <ul class="regles">
-            <li>L'échauffement est enregistré, mais ne compte pas.</li>
+            <li>L'échauffement s'ajoute avec le crayon de l'exercice, pendant la séance. Il est enregistré, mais ne compte pas.</li>
             <li>Deux haltères de 20 kg se notent 20 : tu comptes ce que tient une main. Le total sert à te comparer à toi-même.</li>
             <li>Le poids du corps est exclu : sur une traction lestée, seul le lest compte en kilos.</li>
             <li>

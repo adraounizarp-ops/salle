@@ -1,5 +1,5 @@
 import { aller, allerOnglet } from '../app/routeur';
-import { aujourdhui, avis, besoinsLe, energieDuJour, jourCourant, monCoucher, sportsDuJour, laForme, mange, maintenant, modeleChoisi, niveauHabituel, proposition, repasDuJour, seancesDuJour, stressDuJour, versionConseillee } from '../data/etat';
+import { aujourdhui, avis, besoinsLe, cibleDeMontre, energieDuJour, jourCourant, monCoucher, sportsDuJour, laForme, mange, maintenant, modeleChoisi, niveauHabituel, proposition, repasDuJour, seancesDuJour, stressDuJour, versionConseillee } from '../data/etat';
 import { NUITS_REPERE, intervalle } from '../data/forme';
 import { enCours, exportDepasse, journalDu, jours } from '../data/magasin';
 import { formatNombre, pluriel } from '../data/metriques';
@@ -49,6 +49,7 @@ export function Jour() {
               <span class="grand__unite">sur 100, {intervalle(f)}. {comparer(f.score, f.marge, niveauHabituel.value)}</span>
             </div>
             <div class="espace"><BarreForme forme={f} habitude={niveauHabituel.value} /></div>
+            <p class="gris espace">{f.parts.map((p) => `${p.nom.replace(" au repos", "")} ${Math.round(p.points)}/${p.sur}`).join(', ')}</p>
           </button>
         ) : (
           <div class="bloc">
@@ -76,7 +77,7 @@ export function Jour() {
             <>
               <h2 class="bloc__titre">{faites.at(-1)!.nom}, c'est fait</h2>
               <p class="texte">{seriesSeance(faites.at(-1)!)} séries, {formatNombre(tonnageSeance(faites.at(-1)!))} kg.</p>
-              <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => aller(`/historique/${faites.at(-1)!.id}`)}>Ce que ça change</button>
+              <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => aller(`/historique/${faites.at(-1)!.id}`)}>Voir son bilan</button>
             </>
           ) : p ? (
             <>
@@ -107,7 +108,7 @@ export function Jour() {
             reference={b?.kcal}
             unite="kcal"
           />
-          <p class="gris espace">{!b ? 'Il manque ta taille, ton poids ou ton année de naissance : ouvre Moi, puis Profil.' : repasDuJour.value.length ? repasDuJour.value.map((r) => r.nom).join(', ') : 'Aucun repas noté aujourd’hui'}</p>
+          <p class="gris espace">{!b ? 'Il manque ta taille, ton poids ou ton année de naissance : ouvre Moi, puis Profil.' : repasDuJour.value.length ? repasDuJour.value.map((r) => r.nom).join(', ') : 'Aucun repas noté aujourd’hui'}{cibleDeMontre.value && '. Ton besoin vient maintenant de ta montre, plus de la formule.'}</p>
         </button>
 
         <div class="bloc bloc--lignes">

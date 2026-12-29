@@ -40,7 +40,8 @@ s'affiche avec sa marge, et sans donnée l'app dit ce qu'il manque.
 | Café | Dernier café 8 h 45 avant le coucher | Convention |
 | Coucher | Du sommeil en retard avance le coucher, d'une demi-heure au plus. Moins de 20 min d'écart ne compte pas : c'est la précision de la montre. Si tu t'endors plus de 45 min après l'idéal, on avance d'une demi-heure à la fois | Conventions |
 | Matériel (`programme.ts`) | Le coach laisse de côté les séances qui demandent un matériel absent. Rien n'est supprimé | Convention |
-| Forme du jour | Calculée au réveil. La séance du jour compte dans la forme du lendemain | Convention |
+| Forme du jour | Calculée au réveil. La séance du jour compte dans la forme du lendemain. Sans nuit reçue, pas de forme | Convention |
+| Dépense de la montre | Remplace la formule après 5 jours complets | Convention |
 | Stress et énergie (`stress.ts`) | Écart entre le pouls du moment et le pouls au repos, hors séance | Estimation maison, pas une mesure |
 
 Rien de tout cela n'est un avis médical.

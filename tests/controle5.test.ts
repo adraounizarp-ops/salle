@@ -40,7 +40,7 @@ describe('ce que le contrôle 5 a trouvé', () => {
 
   it('ne compte pas dix minutes comme une dette, et avance le coucher par étapes', () => {
     expect(dette([0, 1, 2, 3].map((n) => ({ id: decaler(ID, -n), sommeil: 470, recuLe: 0 })), 480, ID).minutes).toBe(0);
-    const nuits: Jour[] = [0, 1, 2].map((n) => { const debut = midi(decaler(ID, -n)) - 12 * 3_600_000 - 12 * 60_000; return { id: decaler(ID, -n), sommeil: 430, recuLe: 0, segments: [{ debut, fin: debut + 430 * 60_000, phase: 'leger' }] }; });
+    const nuits: Jour[] = [0, 1, 2, 3, 4].map((n) => { const debut = midi(decaler(ID, -n)) - 12 * 3_600_000 - 12 * 60_000; return { id: decaler(ID, -n), sommeil: 430, recuLe: 0, segments: [{ debut, fin: debut + 430 * 60_000, phase: 'leger' }] }; });
     expect(endormissement(nuits, ID)).toBe(1428); // 23 h 48
     expect(heureDuCoucher(p, 0, 1428)).toMatchObject({ palier: true, coucher: 1400, ideal: 1365 });
     expect(heureDuCoucher(p, 0, 1380)).toMatchObject({ palier: false, coucher: 1365 });

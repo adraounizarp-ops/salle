@@ -95,7 +95,8 @@ export function forme(
   maintenant = Infinity,
 ): Forme | null {
   const j = jours.find((x) => x.id === cle);
-  if (!j || (j.sommeil === undefined && j.vfc === undefined && j.poulsRepos === undefined)) return null;
+  // Sans la nuit, il manque la plus grosse part : un jour sans mesure ne doit pas paraître meilleur que les autres.
+  if (!j || j.sommeil === undefined) return null;
 
   const parts: Part[] = [];
   const manques: Forme['manques'] = [];
@@ -210,11 +211,11 @@ export function heureDuCoucher(profil: Profil, retard = 0, habituel?: number): {
   return { avance, ideal, palier, coucher, dernierCafe: tour(coucher - 525) };
 }
 
-/** L'heure où tu t'endors d'habitude : la médiane des 7 dernières nuits vues par la montre, à partir de 3. */
+/** L'heure où tu t'endors d'habitude : la médiane des 14 dernières nuits vues par la montre, à partir de 5 : une seule nuit courte ne la déplace pas. */
 export function endormissement(jours: readonly Jour[], cle: string): number | undefined {
-  const debut = decaler(cle, -6);
+  const debut = decaler(cle, -13);
   // Compté depuis midi : 23 h 50 et 0 h 10 se suivent.
   const v = jours.filter((j) => j.id >= debut && j.id <= cle && j.segments?.length).map((j) => (minuteDuJour(j.segments![0].debut) + 720) % 1440);
-  return v.length < 3 ? undefined : (mediane(v) + 720) % 1440;
+  return v.length < 5 ? undefined : (mediane(v) + 720) % 1440;
 }
 

@@ -23,7 +23,7 @@ export function Coach() {
   const b = monBilan();
 
   return (
-    <Ecran titre="Coach" sous="Des règles fixes appliquées à tes chiffres.">
+    <Ecran titre="Coach" sous="Calculé ici, avec tes séances, tes nuits et tes repas.">
       <div class="bloc">
         <h2 class="bloc__titre">{b.titre}</h2>
         <ul class="constats">

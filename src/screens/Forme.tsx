@@ -81,7 +81,7 @@ export function Forme() {
               <ul>
                 {f.parts.map((p) => <li key={p.cle}><strong>{p.nom}</strong> : {REGLES[p.cle]}. Doute ± {virgule(p.doute)}, {p.origine}.</li>)}
               </ul>
-              <p>Les doutes s'ajoutent en racine de la somme des carrés{f.manques.length ? `, avec ${virgule((100 - f.parts.reduce((t, p) => t + p.sur, 0)) / 4)} pour ce qui manque : un quart des points absents` : ''}. Le partage 40, 30, 15, 15 est un choix de cette appli, pas une règle scientifique.</p>
+              <p>Les doutes s'ajoutent en racine de la somme des carrés{f.manques.length ? ', ramenés à 100 comme le score' : ''}{f.manques.length ? `, avec ${virgule((100 - f.parts.reduce((t, p) => t + p.sur, 0)) / 4)} pour ce qui manque : un quart des points absents` : ''}. Le partage 40, 30, 15, 15 est un choix de cette appli, pas une règle scientifique.</p>
             </div>
           </details>
 

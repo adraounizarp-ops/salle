@@ -49,6 +49,10 @@ const Jetons = <T extends string | number>({ nom, options, valeur, onChange }: {
   </div>
 );
 
+/** Deux « Pousser » dans la liste ne se distinguent pas : le matériel complète le nom. */
+const distinguer = (m: Modele, materiel: Materiel): Modele =>
+  modeles.value.some((x) => x.nom === m.nom) ? { ...m, nom: `${m.nom} ${{ salle: 'en salle', halteres: 'haltères', corps: 'sans matériel' }[materiel]}` } : m;
+
 type Etape = 'but' | 'corps' | 'sommeil';
 function Champs({ etape, b, maj }: { etape: Etape; b: Brouillon; maj: (m: Partial<Brouillon>) => void }) {
   if (etape === 'but') {
@@ -112,9 +116,9 @@ export function Profil() {
         <Confirmation
           neutre
           titre={`Ajouter ${aPreparer.modeles.length} séances ?`}
-          texte={`${aPreparer.modeles.map((m) => m.nom).join(', ')}${aPreparer.change ? ', avec ce que tu as' : ''}. Tes séances actuelles restent dans « Mes séances ».${aPreparer.change ? ' Le coach laisse de côté celles qui demandent un matériel que tu n’as pas.' : ''}`}
+          texte={`${aPreparer.modeles.map((m) => m.nom).join(', ')}${aPreparer.change ? ', avec ce que tu as' : ''}. Tes séances actuelles restent dans « Mes séances »${aPreparer.change ? ', et le coach passe à celles-ci. Si tu annules, il garde les actuelles.' : '.'}`}
           action="Les ajouter"
-          onConfirmer={async () => { for (const m of aPreparer.modeles) await enregistrerModele(m); modeleChoisi.value = null; fini('Séances ajoutées'); }}
+          onConfirmer={async () => { for (const m of aPreparer.modeles) await enregistrerModele(distinguer(m, b.materiel)); modeleChoisi.value = null; fini('Séances ajoutées'); }}
           onFermer={() => fini('Profil enregistré')}
         />
       )}

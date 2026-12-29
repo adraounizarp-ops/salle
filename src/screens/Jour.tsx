@@ -2,7 +2,7 @@ import { aller, allerOnglet } from '../app/routeur';
 import { aujourdhui, energieDuJour, jourCourant, laForme, mange, maintenant, mesBesoins, modeleChoisi, niveauHabituel, profilActif, proposition, repasDuJour, seancesDuJour, stressDuJour, versionConseillee } from '../data/etat';
 import { NUITS_REPERE, heureDuCoucher } from '../data/forme';
 import { enCours, exportDepasse, journalDu, jours } from '../data/magasin';
-import { formatNombre } from '../data/metriques';
+import { formatNombre, pluriel } from '../data/metriques';
 import { dateLongue, seriesSeance, tonnageSeance } from '../data/selection';
 import { motStress } from '../data/stress';
 import { heures, horloge, minuteDuJour, moyenne } from '../data/suivi';
@@ -22,6 +22,7 @@ export function Jour() {
   const j = jourCourant.value;
   const p = proposition(versionConseillee.value);
   const courante = enCours.value;
+  const faitesEnCours = courante?.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0) ?? 0;
   const faites = seancesDuJour.value;
   const b = mesBesoins.value;
   const m = mange.value;
@@ -66,7 +67,7 @@ export function Jour() {
           {courante ? (
             <>
               <h2 class="bloc__titre">{courante.nom} est en cours</h2>
-              <p class="texte">{courante.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0)} séries faites. Rien n'est perdu.</p>
+              <p class="texte">{faitesEnCours} {pluriel(faitesEnCours, 'série faite', 'séries faites')}. Rien n'est perdu.</p>
               <button type="button" class="bouton bouton--vert bouton--plein espace" onClick={() => aller('/execution')}>Reprendre</button>
             </>
           ) : faites.length ? (

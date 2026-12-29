@@ -112,8 +112,8 @@ export function Shell() {
     );
   }
 
-  // Premier lancement, ou première fois depuis la refonte : trois questions. Une séance en cours passe avant.
-  if (profil.value === null && !enCours.value) {
+  // Premier lancement, ou première fois depuis la refonte : trois questions. Une séance en cours, ou son bilan, passe avant.
+  if (profil.value === null && !enCours.value && !vientDeFinir.value) {
     return (
       <div class="shell" data-plein="true">
         <div class="shell__ecran"><Depart /></div>

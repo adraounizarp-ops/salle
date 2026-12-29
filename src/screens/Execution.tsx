@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useEcranAllume } from '../app/ecranAllume';
 import { reveillerLeSon } from '../app/son';
-import { cran } from '../data/coach';
+import { cran, passages } from '../data/coach';
 import { resumerChargement } from '../data/disques';
 import { decrireSerie, douteuse, enSecondes, formatCharge, formatDuree, formatNombre, nomRessenti, pasEffort, pluriel, produitTonnage, seriesDures, tonnageExercice, type Serie } from '../data/metriques';
-import { ajouterExercice, enCours, reglages } from '../data/magasin';
+import { ajouterExercice, enCours, reglages, historique } from '../data/magasin';
 import { fiche, type SeanceEnCours } from '../data/modele';
 import { annoncer } from '../ui/Annonce';
 import { BandeH } from '../ui/BandeH';
@@ -24,7 +24,7 @@ type Champ = 'reps' | 'charge';
 const RESSENTIS = [
   { nom: 'Facile', aide: '3 ou plus en réserve', rpe: 7 },
   { nom: 'Juste', aide: '1 ou 2 en réserve', rpe: 8.5 },
-  { nom: 'À fond', aide: 'plus une de plus', rpe: 10 },
+  { nom: 'À fond', aide: 'aucune en réserve', rpe: 10 },
 ];
 
 interface Props {
@@ -53,6 +53,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   const [reposReduit, setReposReduit] = useState(false);
   /** Ressenti en attente quand la valeur paraît impossible. */
   const [doute, setDoute] = useState<number | null>(null);
+  /** Le chrono d'un gainage : l'heure du départ, ou null. */
+  const [depart, setDepart] = useState<number | null>(null);
   const [bilan, setBilan] = useState(false);
   const [options, setOptions] = useState(false);
   const [choix, setChoix] = useState<'ajouter' | 'remplacer' | null>(seance.exercices.length === 0 ? 'ajouter' : null);
@@ -153,6 +155,15 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
 
   const decrire = (s: Serie, slug: string) => decrireSerie(s, fiche(slug).type);
 
+  /** La suite se relit dans la séance : une charge corrigée pendant le repos s'y voit tout de suite. */
+  const ensuite = (r: { vers: number; prochaine: string }): string => {
+    const e = seance.exercices[r.vers];
+    const j = e ? e.series.findIndex((s) => !s.faite) : -1;
+    if (j < 0) return r.prochaine;
+    const n = e.series.slice(0, j + 1).filter((s) => !s.echauffement).length;
+    return `${j > 0 && n > 0 ? `Série ${n}` : fiche(e.slug).nomFr}, ${decrire(e.series[j], e.slug)}`;
+  };
+
   const valider = (rpe: number, sur = false) => {
     if (!active || !exo || !f) return;
     // Première fois : l'app ne connaît pas la charge, il faut la dire avant de noter.
@@ -161,7 +172,9 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
       setBrouillon('');
       return;
     }
-    if (!sur && douteuse(f.type, active.reps, active.charge)) return setDoute(rpe);
+    // Comparé à ce que tu prends sur cet exercice, séance en cours comprise.
+    const repere = Math.max(0, ...passages(historique.value, exo.slug, true).slice(-6).flatMap((x) => x.series.map((s) => s.charge)), ...exo.series.filter((s) => s.faite && !s.echauffement).map((s) => s.charge));
+    if (!sur && douteuse(f.type, active.reps, active.charge, repere || (['bras', 'epaules'].includes(f.groupe) ? 80 : 0))) return setDoute(rpe);
     // Le contexte audio ne peut naître que d'un geste : celui-ci précède toujours le repos.
     if (avecSon) reveillerLeSon();
     setPave(null);
@@ -196,6 +209,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   /** `base` : la séance telle qu'on vient de la modifier, pour ne pas réécrire l'ancienne par-dessus. */
   const choisirExo = (i: number, base = seance) => {
     setIExo(i);
+    setDepart(null);
     // Un repos en bandeau continue, mais il ne ramène plus à l'exercice d'avant.
     onChangement({ ...base, exo: i, repos: base.repos && { ...base.repos, vers: i } });
     setReprise(null);
@@ -277,7 +291,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
       </BandeH>
 
       <main class="exec__corps" data-pave={pave ? 'true' : undefined}>
-        {repos && reposReduit && <Repos {...repos} reduit avecSon={avecSon} onReduire={(x) => { setReposReduit(x); if (!x) setReprise(null); }} onProlonger={(fin) => onChangement({ ...seance, repos: { ...repos, fin } })} onFini={finRepos} />}
+        {repos && reposReduit && <Repos {...repos} prochaine={ensuite(repos)} reduit avecSon={avecSon} onReduire={(x) => { setReposReduit(x); if (!x) setReprise(null); }} onProlonger={(fin) => onChangement({ ...seance, repos: { ...repos, fin } })} onFini={finRepos} />}
         {!exo || !f ? (
           <div class="exec__vide">
             <p>Choisis ton premier exercice. Les suivants s'ajoutent en route.</p>
@@ -340,6 +354,15 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                   onPlus={() => bouger('reps', pasReps)}
                   onOuvrir={() => ouvrirPave('reps')}
                 />
+                {f.type === 'duree' && (
+                  <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => {
+                    if (depart === null) return setDepart(Date.now());
+                    majActive({ reps: Math.max(1, Math.round((Date.now() - depart) / 1000)) });
+                    setDepart(null);
+                  }}>
+                    {depart === null ? 'Lancer le chrono' : `Arrêter à ${Math.max(0, Math.round((Date.now() - depart) / 1000))} s`}
+                  </button>
+                )}
                 {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge, reglages.value.barre, reglages.value.disques.length ? reglages.value.disques : undefined)}</p>}
                 {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Mets la charge que tu prends : la prochaine séance partira de là.</p>}
                 {plusLourd && <p class="saisie__aide">Plus lourd que la dernière fois : une ou deux répétitions de moins, c'est normal.</p>}
@@ -409,12 +432,12 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
         </Feuille>
       )}
 
-      {choix && <ChoixExercice dejaLa={seance.exercices.map((e) => e.slug)} connus={connus} onChoisir={(x) => surChoix(x.slug)} onFermer={() => setChoix(null)} />}
+      {choix && <ChoixExercice groupeInitial={choix === 'remplacer' ? f?.groupe : undefined} dejaLa={seance.exercices.map((e) => e.slug)} connus={connus} onChoisir={(x) => surChoix(x.slug)} onFermer={() => setChoix(null)} />}
 
       {bilan && (
         <Feuille
           titre="Fin de séance"
-          sous={`${formatNombre(tonnage)} kg, ${faites} ${pluriel(faites, 'série')}, ${formatDuree(chrono)}`}
+          sous={`${formatNombre(tonnage)} kg, ${dures} ${pluriel(dures, 'série')}, ${formatDuree(chrono)}`}
           onFermer={() => setBilan(false)}
           pied={
             <>
@@ -467,6 +490,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
       {repos && !reposReduit && (
         <Repos
           {...repos}
+          prochaine={ensuite(repos)}
           reduit={false}
           avecSon={avecSon}
           onReduire={() => {

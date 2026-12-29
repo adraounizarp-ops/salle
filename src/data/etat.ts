@@ -1,6 +1,7 @@
 import { computed, effect, signal } from '@preact/signals';
-import { choisirModele, effets, passages, proposer, type Version } from './coach';
+import { choisirModele, effets, passages, proposer, reposConseille, tropTard, type Version } from './coach';
 import { dette, forme, formeHabituelle, heureDuCoucher, serieForme } from './forme';
+import { fiche, kcalDuSport } from './modele';
 import { habitudes, historique, journal, jours, mesures, modeles, profil, repas } from './magasin';
 import { besoins, duJour, totaux } from './nutrition';
 import { courbeEnergie, courbeStress } from './stress';
@@ -78,6 +79,23 @@ const depenseMesuree = computed(() => {
 });
 
 export const mesBesoins = computed(() => besoins(profilActif.value, dernierPoids.value, new Date(maintenant.value).getFullYear(), depenseMesuree.value));
+/** Le besoin d'un jour précis : un sport noté ce jour-là s'y ajoute. La montre, elle, l'a déjà compté dans sa moyenne. */
+export function besoinsLe(id: string) {
+  const b = mesBesoins.value;
+  const kg = dernierPoids.value;
+  if (!b || !kg || !b.origine.startsWith('Repos')) return b && { ...b, sport: undefined };
+  const faits = historique.value.filter((s) => cleJour(s.date) === id && estSport(s)).flatMap((s) => s.exercices);
+  const plus = faits.reduce((t, e) => t + kcalDuSport(e.slug, e.series.reduce((n, x) => n + (x.faite ? x.reps : 0), 0), kg), 0);
+  return { ...b, kcal: b.kcal + plus, g: b.g + Math.round(plus / 4), sport: plus ? { kcal: plus, noms: [...new Set(faits.map((e) => fiche(e.slug).nomFr.toLowerCase()))].join(' et ') } : undefined };
+}
+
+/** Séance, repos, ou demain : le même avis dans Jour, Séance et Coach. */
+export const avis = computed<'seance' | 'repos' | 'tard'>(() => {
+  if (reposConseille(laForme.value)) return 'repos';
+  const p = proposition(versionConseillee.value);
+  return p && tropTard(minuteDuJour(maintenant.value), p.minutes, monCoucher.value.coucher) ? 'tard' : 'seance';
+});
+
 export const repasDuJour = computed(() => duJour(repas.value, aujourdhui.value));
 export const mange = computed(() => totaux(repasDuJour.value.flatMap((r) => r.portions)));
 

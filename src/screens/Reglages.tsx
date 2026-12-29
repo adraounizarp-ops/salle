@@ -68,11 +68,13 @@ export function Reglages({
     setMessage({ ton: 'ok', texte: `Fichier ${nom} enregistré.` });
   };
 
-  const choisir = (e: Event) => {
+  const choisir = async (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0];
     if (!f) return;
     // Un carnet vide n'a rien à perdre ; sinon on demande, comme pour « Tout effacer ».
-    if (carnetVide()) void importer(f);
+    // Un mauvais fichier se refuse tout de suite, avant de parler de remplacer quoi que ce soit.
+    const bon = await f.text().then((x) => JSON.parse(x)?.format === 'salle', () => false).catch(() => false);
+    if (!bon || carnetVide()) void importer(f);
     else setARemplacer(f);
   };
 

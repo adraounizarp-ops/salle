@@ -12,10 +12,11 @@ import {
 } from '../data/modele';
 import {
   ilYA,
-  nomMoisCourt,
   nombreDe,
   records,
   recordsRecents,
+  dateCourte,
+  datesTonnage,
   serieTonnage,
   volumeParGroupe,
 } from '../data/selection';
@@ -25,6 +26,7 @@ import { Ecran, Section } from '../ui/Ecran';
 import { FeuilleMesure } from '../ui/FeuilleMesure';
 import { Icone } from '../ui/Icone';
 import { Segmente } from '../ui/Segmente';
+import { GROUPES_SUIVIS } from '../data/forme';
 import '../ui/blocs.css';
 import './progres.css';
 
@@ -140,6 +142,7 @@ function ParSeance({ modeles, historique }: { modeles: Modele[]; historique: Sea
   }
 
   const tonnages = serieTonnage(historique, choisi.id);
+  const dates = datesTonnage(historique, choisi.id);
 
   return (
     <>
@@ -162,7 +165,7 @@ function ParSeance({ modeles, historique }: { modeles: Modele[]; historique: Sea
         <div class="carte">
           <Courbe
             titre={choisi.nom}
-            points={tonnages.map((v, i) => ({ etiquette: `${i + 1}`, valeur: v }))}
+            points={tonnages.map((v, i) => ({ etiquette: dates[i], valeur: v }))}
             tendance={moyenneMobile(tonnages, 3)}
           />
         </div>
@@ -200,9 +203,9 @@ function ParExercice({ historique }: { historique: SeanceFaite[] }) {
         .filter((x) => !x.echauffement && x.faite)
         .map((x) => unRmEpley(x.charge, Math.min(12, x.reps)) ?? 0)
         .reduce((m, v) => Math.max(m, v), 0);
-      return meilleur;
+      return { valeur: meilleur, etiquette: dateCourte(s.date) };
     })
-    .filter((v) => v > 0);
+    .filter((v) => v.valeur > 0);
 
   return (
     <>
@@ -228,8 +231,8 @@ function ParExercice({ historique }: { historique: SeanceFaite[] }) {
               titre={fiche(choisi.slug).nomFr}
               serie="1RM estimé"
               decimale
-              points={suite.map((v, i) => ({ etiquette: `${i + 1}`, valeur: v }))}
-              tendance={moyenneMobile(suite, 3)}
+              points={suite}
+              tendance={moyenneMobile(suite.map((v) => v.valeur), 3)}
             />
             <p class="carte__note">
               1RM estimé : la charge que tu soulèverais une seule fois, calculée depuis tes séries (formule d'Epley). À 5 % près au mieux.
@@ -260,7 +263,9 @@ function ParExercice({ historique }: { historique: SeanceFaite[] }) {
 // --- Par muscle ---------------------------------------------------------------
 
 function ParMuscle({ historique }: { historique: SeanceFaite[] }) {
-  const semaine = volumeParGroupe(historique, 7);
+  // Un muscle oublié est justement celui qu'il faut voir : les cinq grands restent affichés à zéro.
+  const faits = volumeParGroupe(historique, 7);
+  const semaine = [...faits, ...GROUPES_SUIVIS.filter((g) => !faits.some((v) => v.groupe === g)).map((groupe) => ({ groupe, nom: '', tonnage: 0, series: 0 }))];
   const echelle = Math.max(ZONE[1] + 4, ...semaine.map((v) => v.series));
 
   return (
@@ -314,8 +319,6 @@ function ParMuscle({ historique }: { historique: SeanceFaite[] }) {
 
 // --- Le corps -----------------------------------------------------------------
 
-const dateCourte = (t: number) =>
-  `${new Date(t).getDate()} ${nomMoisCourt(new Date(t).getMonth())}`;
 
 /**
  * Le résumé d'une ligne de relevé.

@@ -18,14 +18,18 @@ const SYNONYMES: Record<string, string> = { planche: 'gainage plank', abdos: 'ab
 
 const textes = new Map(EXERCICES.map((e) => [e.slug, ` ${sansAccents(`${e.nomFr} ${e.nomEn} ${e.muscle} ${e.materiel} ${GROUPES.find((g) => g.id === e.groupe)?.nom ?? ''}`)}`]));
 
+/** « pompes », « tractions », « fentes » : le catalogue est au singulier. */
+const singulier = (m: string) => (m.length > 3 ? m.replace(/[sx]$/, '') : m);
+
 /** Chaque mot tapé doit commencer un mot de l'exercice : « dev couche halt » trouve le développé couché haltères. */
 const contient = (slug: string, mots: string[]) => {
   const t = textes.get(slug)!;
-  return mots.every((m) => t.includes(` ${m}`) || (m.length > 3 && t.includes(m)) || (SYNONYMES[m] ?? '').split(' ').some((s) => s && t.includes(` ${s}`)));
+  return mots.every((m) => t.includes(` ${m}`) || t.includes(` ${singulier(m)}`) || (m.length > 3 && t.includes(m)) || (SYNONYMES[m] ?? SYNONYMES[singulier(m)] ?? '').split(' ').some((s) => s && t.includes(` ${s}`)));
 };
 
 /** Le nom qui commence par les mots tapés d'abord, le plus court en tête : « squat » donne le squat, pas la fente bulgare. */
-const pertinence = (e: FicheExercice, q: string) => {
+const pertinence = (e: FicheExercice, demande: string) => {
+  const q = demande.split(' ').map(singulier).join(' ');
   const fr = sansAccents(e.nomFr), en = sansAccents(e.nomEn);
   const place = (n: string) => (n === q ? 0 : n.startsWith(`${q} `) ? 1 : n.startsWith(q) ? 2 : ` ${n}`.includes(` ${q}`) ? 3 : 5);
   return Math.min(place(fr), place(en) + 0.5) * 100 + fr.length;
@@ -41,6 +45,8 @@ interface Props {
   connus?: string[];
   onChoisir: (f: FicheExercice) => void;
   onFermer: () => void;
+  /** Remplacer un développé couché : on ouvre sur les pectoraux. */
+  groupeInitial?: string;
   /** Texte du bouton de sortie, quand on en choisit plusieurs d'affilée. */
   fermer?: string;
 }
@@ -56,9 +62,9 @@ interface Props {
  * et le matériel : l'exercice vu sur une vidéo en anglais se retrouve sans
  * traduire, et « poulie » ramène tout ce qui s'y accroche.
  */
-export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, fermer = 'Fermer' }: Props) {
+export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, groupeInitial, fermer = 'Fermer' }: Props) {
   const [texte, setTexte] = useState('');
-  const [groupe, setGroupe] = useState<string | null>(null);
+  const [groupe, setGroupe] = useState<string | null>(groupeInitial ?? null);
 
   const q = sansAccents(texte.trim());
   const filtre = Boolean(q) || Boolean(groupe);

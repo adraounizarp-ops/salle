@@ -25,6 +25,22 @@ const SPORTS: FicheExercice[] = [['badminton', 'Badminton', 'Badminton'], ['foot
   ([slug, nomFr, nomEn]) => ({ slug, nomFr, nomEn, type: 'distance_duree', leste: false, materiel: 'Sport', muscle: 'Cardio', groupe: 'jambes', secondaires: [], etirement: false }),
 );
 
+/** Les muscles qu'un sport fatigue, et sa dépense en MET : multiples du repos, ordres de grandeur du Compendium. */
+const EFFORT_SPORT: Record<string, { muscles: string[]; met: number }> = {
+  badminton: { muscles: ['jambes'], met: 5.5 }, running: { muscles: ['jambes'], met: 9 }, cycling: { muscles: ['jambes'], met: 7 }, swimming: { muscles: ['dos', 'epaules'], met: 6 },
+  walking: { muscles: [], met: 3.5 }, football: { muscles: ['jambes'], met: 7 }, basketball: { muscles: ['jambes'], met: 6.5 }, tennis: { muscles: ['jambes'], met: 7 },
+  escalade: { muscles: ['dos', 'bras'], met: 6 }, rowing: { muscles: ['dos', 'jambes'], met: 6 }, hiking: { muscles: ['jambes'], met: 6 }, 'farmer-carry': { muscles: ['bras'], met: 5 },
+};
+const effortDe = (slug: string) => EFFORT_SPORT[slug] ?? { muscles: ['jambes'], met: 6 };
+export const musclesDuSport = (slug: string): string[] => effortDe(slug).muscles;
+
+/** Les kcal en plus du repos, à la dizaine : le repos est déjà dans le besoin du jour. */
+export const kcalDuSport = (slug: string, secondes: number, poids: number): number => Math.round(((effortDe(slug).met - 1) * poids * secondes) / 3600 / 10) * 10;
+
+const PLURIELS: Record<string, string> = { jambes: 'tes jambes', dos: 'ton dos', epaules: 'tes épaules', bras: 'tes bras' };
+/** « tes jambes », « ton dos et tes épaules », ou rien pour la marche. */
+export const nommerMuscles = (slug: string): string => musclesDuSport(slug).map((m) => PLURIELS[m]).join(' et ');
+
 export const EXERCICES = [...(catalogue.exercices as FicheExercice[]), ...SPORTS];
 export const GROUPES = catalogue.groupes as { id: string; nom: string }[];
 

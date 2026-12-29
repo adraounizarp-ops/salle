@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { proposition } from '../data/etat';
 import { effort, enSecondes, formatCharge, formatNombre, pluriel, produitTonnage } from '../data/metriques';
 import { fiche, type Modele, type SeanceFaite } from '../data/modele';
-import { derniereDe, ilYA, nombreDe, serieTonnage, tonnageSeance } from '../data/selection';
+import { derniereDe, ilYA, nombreDe, datesTonnage, serieTonnage, tonnageSeance } from '../data/selection';
 import { Courbe } from '../charts/Courbe';
 import { Confirmation } from '../ui/Confirmation';
 import { Ecran, Section } from '../ui/Ecran';
@@ -40,6 +40,7 @@ export function SeanceDetail({
   const derniere = derniereDe(historique, modele.id);
   const fois = nombreDe(historique, modele.id);
   const tonnages = serieTonnage(historique, modele.id);
+  const dates = datesTonnage(historique, modele.id);
 
   // Ce que « Commencer » va lancer : les charges du coach, pas celles notées à la création.
   const p = proposition('prevue', modele);
@@ -127,7 +128,7 @@ export function SeanceDetail({
           <div class="carte">
             <Courbe
               titre={`${tonnages.length} fois`}
-              points={tonnages.map((v, i) => ({ etiquette: `${i + 1}`, valeur: v }))}
+              points={tonnages.map((v, i) => ({ etiquette: dates[i], valeur: v }))}
               tendance={moyenneMobile(tonnages, 3)}
             />
           </div>

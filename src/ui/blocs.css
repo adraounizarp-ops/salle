@@ -238,7 +238,8 @@ details[open] > summary svg:last-child {
 }
 
 /* Une feuille ouverte occupe le bas : l'annonce passe en haut. */
-body:has(.feuille) .annonce {
+/* Aussi précis que les deux règles du pied d'écran : sinon l'annonce s'étire du haut jusqu'en bas. */
+body:has(.feuille) .shell .annonce {
   bottom: auto;
   top: calc(env(safe-area-inset-top, 0px) + 12px);
 }

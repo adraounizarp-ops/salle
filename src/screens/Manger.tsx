@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { aller, remplacer } from '../app/routeur';
-import { aujourdhui, maintenant, mesBesoins, monCoucher } from '../data/etat';
+import { aujourdhui, besoinsLe, maintenant, monCoucher } from '../data/etat';
 import { enregistrerRepas, journalDu, majJournal, repas } from '../data/magasin';
 import { ajouter, retirer } from '../data/manger';
 import { formatNombre } from '../data/metriques';
@@ -23,7 +23,7 @@ export function Manger({ jour }: { jour: string }) {
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [tous, setTous] = useState(false);
   const auj = aujourdhui.value;
-  const b = mesBesoins.value;
+  const b = besoinsLe(jour);
   const du = duJour(repas.value, jour);
   const t = totaux(du.flatMap((r) => r.portions));
   const tousHabituels = habituels(repas.value.filter((r) => r.jour !== jour), jour === auj ? maintenant.value : midi(jour), 12);
@@ -35,6 +35,8 @@ export function Manger({ jour }: { jour: string }) {
   const titre = jour === auj ? 'Aujourd’hui' : jour === decaler(auj, -1) ? 'Hier' : dateLongue(new Date(midi(jour)));
   const vers = (id: string) => remplacer(id === auj ? '/manger' : `/manger/jour/${id}`);
   const r = du.find((x) => x.id === ouvert);
+  /** Un jour passé sans rien : on ne sait pas ce qui a été mangé, donc on ne calcule pas d'écart. */
+  const inconnu = du.length === 0 && jour !== auj;
 
   return (
     <Ecran
@@ -48,7 +50,12 @@ export function Manger({ jour }: { jour: string }) {
     >
       <div class="pile">
         <div class="bloc">
-          {b ? (
+          {inconnu ? (
+            <>
+              <h2 class="bloc__titre">Rien de noté ce jour-là</h2>
+              <p class="texte">Il ne compte pas dans tes moyennes. Tu peux encore ajouter un repas.</p>
+            </>
+          ) : b ? (
             <div class="grand grand--moyen">
               <span>{formatNombre(Math.abs(b.kcal - t.kcal))}</span>
               <span class="grand__unite">kcal {t.kcal > b.kcal ? 'au-dessus de ton besoin' : jour === auj ? 'à manger' : 'sous ton besoin'}</span>
@@ -56,10 +63,10 @@ export function Manger({ jour }: { jour: string }) {
           ) : (
             <div class="grand grand--moyen">{formatNombre(t.kcal)}<span class="grand__unite">kcal mangées</span></div>
           )}
-          <div class="espace">
+          {!inconnu && <div class="espace">
             <BarreChargee troncons={du.map((x) => ({ id: x.id, libelle: x.nom, tonnage: kcalDe(x) }))} reference={b?.kcal} unite="kcal" />
-          </div>
-          {b ? (
+          </div>}
+          {inconnu ? null : b ? (
             <>
               {t.kcal > 0 && <p class="texte espace">{formatNombre(t.kcal)} mangées, à {formatNombre(t.marge)} près, sur {formatNombre(b.kcal)}.</p>}
               <div class="macros">
@@ -70,7 +77,8 @@ export function Manger({ jour }: { jour: string }) {
               {t.incomplet && <p class="gris">Un aliment n'a pas toutes ses valeurs : les macros sont un minimum.</p>}
               <details>
                 <summary class="lien">D'où vient {formatNombre(b.kcal)} ?</summary>
-                <p class="texte">{b.origine}, soit {formatNombre(b.depense)} kcal dépensées par jour. {b.ajustement === 0 ? 'Ton objectif : rester en forme, donc rien à ajouter.' : b.ajustement > 0 ? `Ton objectif : prendre du muscle, donc ${Math.round(b.ajustement * 100)} % de plus.` : `Ton objectif : perdre du gras, donc ${Math.round(-b.ajustement * 100)} % de moins.`} La dépense au repos est une formule : elle tombe à 10 % près chez la plupart des gens, pas chez tous. Si ton poids ne bouge pas comme prévu en 3 semaines, c'est lui qui a raison.</p>
+                <p class="texte">{b.origine}, soit {formatNombre(b.depense)} kcal dépensées par jour.{b.sport && ` Plus ${formatNombre(b.sport.kcal)} kcal pour ton ${b.sport.noms}, à 20 % près.`} {b.ajustement === 0 ? 'Ton objectif : rester en forme, donc rien à ajouter.' : b.ajustement > 0 ? `Ton objectif : prendre du muscle, donc ${Math.round(b.ajustement * 100)} % de plus.` : `Ton objectif : perdre du gras, donc ${Math.round(-b.ajustement * 100)} % de moins.`} La dépense au repos est une formule : elle tombe à 10 % près chez la plupart des gens, pas chez tous. Si ton poids ne bouge pas comme prévu en 3 semaines, c'est lui qui a raison.</p>
+                {t.marge > 0 && <p class="texte">Marge : chaque aliment est juste à 10 % près (20 % s'il est tapé de tête). Les erreurs se compensent en partie, d'où ± {formatNombre(t.marge)}.</p>}
               </details>
             </>
           ) : (
@@ -173,7 +181,8 @@ function Compteur({ nom, valeur, detail, onMoins, onPlus }: { nom: string; valeu
 }
 
 function DetailRepas({ r, onFermer }: { r: Repas; onFermer: () => void }) {
-  const [grammes, setGrammes] = useState<string[]>(r.portions.map((p) => String(p.grammes)));
+  const [saisies, setSaisies] = useState<Record<number, string>>({});
+  const grammes = r.portions.map((p, i) => saisies[i] ?? String(p.grammes));
   const lus = grammes.map((g) => Number(g.replace(',', '.')));
   const valide = lus.every((g, i) => r.portions[i].source === 'main' || (Number.isFinite(g) && g > 0 && g <= 5000));
   const apres = r.portions.map((p, i) => (valide && p.source !== 'main' && lus[i] !== p.grammes ? doser(p, lus[i]) : p));
@@ -198,9 +207,15 @@ function DetailRepas({ r, onFermer }: { r: Repas; onFermer: () => void }) {
             <div class="ligne">
               <span class="ligne__texte"><span class="ligne__nom">{p.nom}</span><span class="ligne__detail">{formatNombre(apres[i].kcal)} kcal</span></span>
               {p.source === 'main' ? null : (
-                <label class="grammes"><input class="champ__saisie donnee" inputMode="decimal" value={grammes[i]} aria-label={`Grammes de ${p.nom}`} onInput={(e) => setGrammes(grammes.map((g, k) => (k === i ? (e.target as HTMLInputElement).value : g)))} /> g</label>
+                <label class="grammes"><input class="champ__saisie donnee" inputMode="decimal" value={grammes[i]} aria-label={`Grammes de ${p.nom}`} onInput={(e) => setSaisies({ ...saisies, [i]: (e.target as HTMLInputElement).value })} /> g</label>
               )}
-              <button type="button" class="apres__retirer pressable" aria-label={`Retirer ${p.nom}`} onClick={async () => { const annuler = await retirer(r, i); annoncer(`${court(p.nom)} retiré`, annuler); onFermer(); }}><Icone nom="croix" taille={18} /></button>
+              <button type="button" class="apres__retirer pressable" aria-label={`Retirer ${p.nom}`} onClick={async () => {
+                // Les grammes déjà corrigés partent avec : on ne les retape pas.
+                await retirer({ ...r, portions: apres }, i);
+                setSaisies({});
+                annoncer(`${court(p.nom)} retiré`, () => void enregistrerRepas(r));
+                if (r.portions.length === 1) onFermer();
+              }}><Icone nom="croix" taille={18} /></button>
             </div>
           </li>
         ))}

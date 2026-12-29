@@ -1,9 +1,9 @@
 import { useState } from 'preact/hooks';
 import { aller, allerOnglet } from '../app/routeur';
 import { bloque, debloquer, passages, sansProgres } from '../data/coach';
-import { aujourdhui, jourCourant, laForme, maDette, mesBesoins, modeleChoisi, monCoucher, profilActif, proposition, seancesDuJour, versionConseillee } from '../data/etat';
+import { aujourdhui, avis, jourCourant, laForme, maDette, mesBesoins, modeleChoisi, monCoucher, profilActif, proposition, seancesDuJour, versionConseillee } from '../data/etat';
 import { NUITS_REPERE, intervalle } from '../data/forme';
-import { historique, jours, modeles } from '../data/magasin';
+import { enCours, historique, jours, modeles } from '../data/magasin';
 import { formatCharge, formatNombre, pluriel } from '../data/metriques';
 import { fiche } from '../data/modele';
 import { exercicesBloques, monBilan, notesPartielles, repasRecents, resume } from '../data/resume';
@@ -76,8 +76,11 @@ function Aujourdhui() {
   const p = proposition(versionConseillee.value);
   const f = laForme.value;
   const faite = seancesDuJour.value.at(-1);
-  if (faite) return <p>Tu as déjà fait <strong>{faite.nom}</strong>. Le reste de la journée, c'est manger et dormir.</p>;
+  if (faite) return <p>Tu as déjà fait <strong>{faite.nom}</strong>. Rien d'autre à faire aujourd'hui.</p>;
   if (!p) return <p>Tu n'as pas encore de séance enregistrée.</p>;
+  if (enCours.value) return <p><strong>{enCours.value.nom}</strong> est en cours : finis-la, ou abandonne-la dans l'onglet Séance.</p>;
+  if (avis.value === 'repos') return <p><strong>Repos.</strong> Ta forme est à {f!.score}, {intervalle(f!)} : même au mieux, trop bas pour t'entraîner. {p.modele.nom} attendra demain.</p>;
+  if (avis.value === 'tard') return <p><strong>Plus rien ce soir.</strong> {p.modele.nom} dure {p.minutes} minutes et finirait trop près de ton coucher, à {horloge(monCoucher.value.coucher)}. Fais-la demain.</p>;
   return (
     <>
       <p><strong>{p.modele.nom}{p.version === 'legere' ? ', version légère' : ''}</strong>, {p.minutes} minutes. {p.raison}</p>
@@ -130,7 +133,7 @@ function Nuits() {
   return (
     <>
       <p>{heures(m)} par nuit sur {v.length} {pluriel(v.length, 'nuit')}, pour un besoin de {heures(p.besoinSommeil)}. {d.minutes >= 60 ? `Il te manque ${heures(d.minutes)} sur ${d.nuits > 1 ? `tes ${d.nuits} dernières nuits` : 'ta dernière nuit'}.` : 'Pas de retard cette semaine.'}</p>
-      {d.minutes >= 60 && <p>Au lit à {horloge(monCoucher.value.coucher)} ce soir, {monCoucher.value.avance} min plus tôt que d'habitude. Le retard se rattrape en plusieurs nuits, pas en une.</p>}
+      {d.minutes >= 60 && <p>Au lit à {horloge(monCoucher.value.coucher)} ce soir, {monCoucher.value.avance} min plus tôt que sans ce retard. Le retard se rattrape en plusieurs nuits, pas en une.</p>}
       <button type="button" class="lien" onClick={() => aller('/sommeil')}>Voir mes nuits</button>
     </>
   );
@@ -147,11 +150,13 @@ function Recupere() {
     // Pas encore deux semaines : on compare au moins cette nuit aux précédentes, comme le fait Forme.
     const nuit = jourCourant.value;
     const avant = l.filter((j) => j.id < aujourdhui.value && j.vfc !== undefined).map((j) => j.vfc!);
+    // La même moyenne que dans Forme, en logarithme : sinon deux écrans donneraient deux habitudes.
+    const habitude = Math.exp(moyenne(avant.map(Math.log)));
     if (nuit?.vfc === undefined || avant.length < NUITS_REPERE) return <p>Il me faut {NUITS_REPERE} nuits de VFC avant de comparer. J'en ai {avant.length}.</p>;
-    const e = nuit.vfc / moyenne(avant) - 1;
+    const e = nuit.vfc / habitude - 1;
     return (
       <>
-        <p>VFC de cette nuit : <strong>{Math.round(nuit.vfc)} ms</strong>, contre {Math.round(moyenne(avant))} en moyenne sur tes {avant.length} nuits d'avant.</p>
+        <p>VFC de cette nuit : <strong>{Math.round(nuit.vfc)} ms</strong>, contre {Math.round(habitude)} en moyenne sur tes {avant.length} nuits d'avant.</p>
         <p>{e < -0.15 ? 'C’est nettement plus bas : pour cette nuit, tu as mal récupéré.' : e > 0.15 ? 'C’est plus haut que d’habitude : bonne récupération.' : 'C’est dans ton habitude.'} Après deux semaines, je pourrai dire si c'est une tendance.</p>
         <button type="button" class="lien" onClick={() => aller('/forme')}>Voir ma forme</button>
       </>

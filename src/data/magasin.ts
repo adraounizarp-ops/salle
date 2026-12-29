@@ -369,7 +369,7 @@ export async function importer(
   try {
     brut = JSON.parse(texte);
   } catch {
-    throw new Error("Ce fichier n'est pas du JSON lisible.");
+    throw new Error("Ce fichier n'est pas une sauvegarde de Salle.");
   }
 
   const bilan = await db.importer(brut);

@@ -159,6 +159,10 @@ export function horloge(minutes: number): string {
   return m === 0 ? `${Math.floor(t / 60)}\u00a0h` : `${Math.floor(t / 60)}\u00a0h\u00a0${String(m).padStart(2, '0')}`;
 }
 
+export const mediane = (v: readonly number[]): number => {
+  const t = [...v].sort((a, b) => a - b), m = t.length >> 1;
+  return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2;
+};
 export const moyenne = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / v.length;
 
 export function ecartType(v: readonly number[]): number {

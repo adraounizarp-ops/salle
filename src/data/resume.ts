@@ -1,10 +1,10 @@
 import { bilan, bloque, passages, sansProgres, type Contexte } from './coach';
 import { aujourdhui, dernierPoids, laForme, maDette, maintenant, mesBesoins, monCoucher, profilActif, serieDeForme } from './etat';
 import { habitudes, historique, journal, jours, modeles, repas } from './magasin';
-import { formatCharge, formatNombre } from './metriques';
+import { decrireSerie, formatCharge, formatNombre, pluriel } from './metriques';
 import { fiche } from './modele';
 import { duJour, totaux } from './nutrition';
-import { dateLongue, seriesSeance, tonnageSeance } from './selection';
+import { dateLongue, estSport, seriesSeance, tonnageSeance } from './selection';
 import { decaler, heures, horloge, moyenne } from './suivi';
 
 /** Une journée compte pour les moyennes de repas si elle a l'air complète. */
@@ -61,18 +61,22 @@ export function resume(question: string): string {
     if (s.length > 1) l.push(`- Les ${s.length} derniers jours, aujourd'hui compris : ${s.join(', ')}`);
     l.push('');
   }
-  if (nuits.length) l.push(`SOMMEIL : moyenne ${heures(moyenne(nuits.map((n) => n.sommeil!)))} sur ${nuits.length} nuits, besoin ${heures(p.besoinSommeil)}, retard de ${heures(d.minutes)} sur ${d.nuits} nuits`, '');
+  if (nuits.length) l.push(`SOMMEIL : moyenne ${heures(moyenne(nuits.map((n) => n.sommeil!)))} sur ${nuits.length} ${pluriel(nuits.length, 'nuit')}, besoin ${heures(p.besoinSommeil)}, retard de ${heures(d.minutes)} sur ${d.nuits} ${pluriel(d.nuits, 'nuit')}`, '');
   l.push(seances.length ? `SÉANCES DES 14 DERNIERS JOURS` : 'Aucune séance depuis 14 jours.');
   for (const s of seances) {
-    l.push(`- ${dateLongue(new Date(s.date))}, ${s.nom}${s.version ? ` (${s.version === 'legere' ? 'légère' : 'courte'})` : ''} : ${seriesSeance(s)} séries, ${formatNombre(tonnageSeance(s))} kg`);
-    for (const e of s.exercices) l.push(`  ${fiche(e.slug).nomFr} : ${e.series.filter((x) => !x.echauffement).map((x) => (x.charge ? `${x.reps}×${formatCharge(x.charge)}` : `${x.reps}`)).join(', ')}`);
+    if (estSport(s)) {
+      l.push(`- ${dateLongue(new Date(s.date))}, ${s.nom} : ${Math.round(s.dureeSec / 60)} min`);
+      continue;
+    }
+    l.push(`- ${dateLongue(new Date(s.date))}, ${s.nom}${s.version ? ` (${s.version === 'legere' ? 'légère' : 'courte'})` : ''} : ${seriesSeance(s)} ${pluriel(seriesSeance(s), 'série')}, ${formatNombre(tonnageSeance(s))} kg`);
+    for (const e of s.exercices) l.push(`  ${fiche(e.slug).nomFr} : ${e.series.filter((x) => !x.echauffement).map((x) => decrireSerie(x, fiche(e.slug).type)).join(', ')}`);
     if (s.note) l.push(`  Note : ${s.note}`);
   }
   const bl = exercicesBloques();
   if (bl.length) l.push('', `BLOQUÉS : ${bl.map((s) => `${fiche(s).nomFr} (${sansProgres(historique.value, s)} séances sans progrès, ${passages(historique.value, s).length} en tout)`).join(', ')}`);
-  if (r) l.push('', `REPAS : ${formatNombre(r.kcal)} kcal et ${r.p} g de protéines par jour, sur ${r.jours} jours notés${b ? `. Besoin calculé : ${formatNombre(b.kcal)} kcal et ${b.p} g` : ''}`);
+  if (r) l.push('', `REPAS : ${formatNombre(r.kcal)} kcal et ${r.p} g de protéines par jour, sur ${r.jours} ${pluriel(r.jours, 'jour noté', 'jours notés')}${b ? `. Besoin calculé : ${formatNombre(b.kcal)} kcal et ${b.p} g` : ''}`);
   const jnl = journal.value.filter((e) => e.id >= debut && e.repondu);
-  if (jnl.length) l.push('', `HABITUDES sur ${jnl.length} soirs : ${habitudes.value.map((h) => [h, jnl.filter((e) => e.habitudes?.includes(h)).length] as const).filter(([, n]) => n > 0).map(([h, n]) => `${h} ${n} fois`).join(', ') || 'aucune cochée'}`);
+  if (jnl.length) l.push('', `HABITUDES sur ${jnl.length} ${pluriel(jnl.length, 'soir')} : ${habitudes.value.map((h) => [h, jnl.filter((e) => e.habitudes?.includes(h)).length] as const).filter(([, n]) => n > 0).map(([h, n]) => `${h} ${n} fois`).join(', ') || 'aucune cochée'}`);
   l.push('', `BILAN DE L'APPLI : ${monBilan().constats.map((c) => `${c.titre}, ${c.detail}`).join(' ; ')}`);
   l.push('', question.trim() ? `Ma question : ${question.trim()}` : 'Dis-moi ce que tu remarques, ce que tu changerais en premier, et ce que ces chiffres ne permettent pas de dire.');
   return l.join('\n');

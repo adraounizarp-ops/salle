@@ -26,7 +26,17 @@ interface Props {
 
 const L = 320;
 const H = 150;
-const MARGE = { haut: 14, bas: 22, gauche: 6, droite: 58 };
+const MARGE = { haut: 14, bas: 22, gauche: 40, droite: 50 };
+
+/** Deux à quatre graduations rondes entre deux valeurs. */
+function graduations(bas: number, haut: number): number[] {
+  const brut = (haut - bas) / 4 || 1;
+  const p = 10 ** Math.floor(Math.log10(brut));
+  const pas = [1, 2, 2.5, 5, 10].map((k) => k * p).find((x) => x >= brut)!;
+  const l: number[] = [];
+  for (let v = Math.ceil(bas / pas) * pas; v <= haut; v += pas) l.push(Math.round(v * 100) / 100);
+  return l;
+}
 
 /**
  * Courbe d'évolution. Un seul axe des ordonnées — jamais deux échelles sur un
@@ -90,6 +100,12 @@ export function Courbe({
           setSurvol(plus);
         }}
       >
+        {graduations(bas, haut).map((v) => (
+          <g key={v}>
+            <line class="courbe__grille" x1={MARGE.gauche} x2={L - MARGE.droite} y1={y(v)} y2={y(v)} />
+            <text class="courbe__abscisse" x={MARGE.gauche - 6} y={y(v) + 3} text-anchor="end">{ecrire(v)}</text>
+          </g>
+        ))}
         <line class="courbe__base" x1={MARGE.gauche} x2={L - MARGE.droite} y1={H - MARGE.bas} y2={H - MARGE.bas} />
 
         {tendance && <path class="courbe__tendance" d={chemin(tendance)} />}

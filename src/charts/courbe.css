@@ -98,3 +98,9 @@
   text-anchor: start;
   fill: var(--gris-sourd);
 }
+
+/* Les graduations restent derrière le tracé. */
+.courbe__grille {
+  stroke: var(--trait);
+  stroke-width: 1;
+}

@@ -56,12 +56,12 @@ export const nombreDe = (historique: readonly SeanceFaite[], modeleId: string): 
 
 /** Suite des tonnages d'un modèle, du plus ancien au plus récent. */
 /** Le tonnage de chaque exécution complète. Une version courte ou légère ferait un creux qui n'en est pas un. */
-export const serieTonnage = (historique: readonly SeanceFaite[], modeleId: string): number[] =>
-  historique
-    .filter((s) => !s.version)
-    .filter((s) => s.modeleId === modeleId)
-    .sort((a, b) => a.date - b.date)
-    .map(tonnageSeance);
+const serieDe = (historique: readonly SeanceFaite[], modeleId: string) =>
+  historique.filter((s) => !s.version && s.modeleId === modeleId).sort((a, b) => a.date - b.date);
+export const serieTonnage = (historique: readonly SeanceFaite[], modeleId: string): number[] => serieDe(historique, modeleId).map(tonnageSeance);
+/** Leurs dates, pour graduer la courbe : « 29 déc. ». */
+export const datesTonnage = (historique: readonly SeanceFaite[], modeleId: string): string[] => serieDe(historique, modeleId).map((s) => dateCourte(s.date));
+export const dateCourte = (t: number) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 
 // --- Calendrier --------------------------------------------------------------
 

@@ -46,7 +46,7 @@ export function Jours({ titre, points, ecrire, max, reference, libelleReference 
             <rect class="graphique__zone" x={k * pas} y={0} width={pas} height={H} />
             {q.valeur === null
               ? <rect class="graphique__vide" x={k * pas + pas * 0.2} y={H - BAS - 2} width={pas * 0.6} height={2} />
-              : <path class="graphique__barre" data-choisi={k === i} d={barre(k * pas + pas * 0.2, y(q.valeur), pas * 0.6, H - BAS)} />}
+              : <path class="graphique__barre" data-choisi={k === i} data-bas={k === i && reference && q.valeur < reference * 0.85 ? 'true' : undefined} d={barre(k * pas + pas * 0.2, y(q.valeur), pas * 0.6, H - BAS)} />}
             <text class="graphique__axe" data-choisi={k === i} x={(k + 0.5) * pas} y={H - 5} text-anchor="middle">{INITIALES[new Date(midi(q.id)).getDay()]}</text>
           </g>
         ))}

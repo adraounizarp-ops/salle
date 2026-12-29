@@ -9,6 +9,8 @@ interface Props {
   ecart?: number;
   /** Ce à quoi on compare, en toutes lettres. */
   reference?: string;
+  /** Un écart voulu ou sans gravité : ni vert ni corail. */
+  neutre?: boolean;
   taille?: 'hero' | 'grand' | 'moyen';
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * L'écart ne repose pas sur la couleur seule : la flèche et le signe disent
  * déjà le sens, la couleur ne fait que le confirmer d'un coup d'œil.
  */
-export function Chiffre({ valeur, unite = 'kg', ecart, reference, taille = 'hero' }: Props) {
+export function Chiffre({ valeur, unite = 'kg', ecart, reference, neutre, taille = 'hero' }: Props) {
   const compare = ecart !== undefined && ecart !== 0;
   const monte = (ecart ?? 0) > 0;
 
@@ -30,7 +32,7 @@ export function Chiffre({ valeur, unite = 'kg', ecart, reference, taille = 'hero
       </p>
 
       {compare && (
-        <p class="chiffre__ecart" data-sens={monte ? 'haut' : 'bas'}>
+        <p class="chiffre__ecart" data-sens={neutre ? undefined : monte ? 'haut' : 'bas'}>
           <span class="chiffre__fleche" style={monte ? undefined : { transform: 'rotate(180deg)' }}>
             <Icone nom="fleche-haut" taille={14} />
           </span>

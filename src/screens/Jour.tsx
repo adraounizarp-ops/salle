@@ -1,8 +1,9 @@
 import { aller, allerOnglet } from '../app/routeur';
-import { aujourdhui, energieDuJour, jourCourant, monCoucher, sportsDuJour, laForme, mange, maintenant, mesBesoins, modeleChoisi, niveauHabituel, proposition, repasDuJour, seancesDuJour, stressDuJour, versionConseillee } from '../data/etat';
+import { aujourdhui, avis, besoinsLe, energieDuJour, jourCourant, monCoucher, sportsDuJour, laForme, mange, maintenant, modeleChoisi, niveauHabituel, proposition, repasDuJour, seancesDuJour, stressDuJour, versionConseillee } from '../data/etat';
 import { NUITS_REPERE, intervalle } from '../data/forme';
 import { enCours, exportDepasse, journalDu, jours } from '../data/magasin';
 import { formatNombre, pluriel } from '../data/metriques';
+import { nommerMuscles } from '../data/modele';
 import { dateLongue, seriesSeance, tonnageSeance } from '../data/selection';
 import { motStress } from '../data/stress';
 import { heures, horloge, minuteDuJour, moyenne } from '../data/suivi';
@@ -24,7 +25,8 @@ export function Jour() {
   const courante = enCours.value;
   const faitesEnCours = courante?.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0) ?? 0;
   const faites = seancesDuJour.value;
-  const b = mesBesoins.value;
+  const b = besoinsLe(aujourdhui.value);
+  const conseil = avis.value;
   const m = mange.value;
   const { coucher, dernierCafe } = monCoucher.value;
   const cafeTardif = (journalDu(aujourdhui.value).cafes ?? []).map(minuteDuJour).filter((x) => x > dernierCafe).at(-1);
@@ -67,7 +69,7 @@ export function Jour() {
           {courante ? (
             <>
               <h2 class="bloc__titre">{courante.nom} est en cours</h2>
-              <p class="texte">{faitesEnCours} {pluriel(faitesEnCours, 'série faite', 'séries faites')}. Rien n'est perdu.</p>
+              <p class="texte">{faitesEnCours} {pluriel(faitesEnCours, 'série faite', 'séries faites')}.</p>
               <button type="button" class="bouton bouton--vert bouton--plein espace" onClick={() => aller('/execution')}>Reprendre</button>
             </>
           ) : faites.length ? (
@@ -79,11 +81,11 @@ export function Jour() {
           ) : p ? (
             <>
               <div class="bloc__tete">
-                <h2 class="bloc__titre">{p.modele.nom}{p.version === 'legere' ? ', version légère' : ''}</h2>
-                <span class="gris">{p.minutes} min</span>
+                <h2 class="bloc__titre">{conseil === 'repos' ? 'Repos aujourd’hui' : `${conseil === 'tard' ? 'Demain : ' : ''}${p.modele.nom}${p.version === 'legere' ? ', version légère' : ''}`}</h2>
+                {conseil !== 'repos' && <span class="gris">{p.minutes} min</span>}
               </div>
-              <p class="texte">{p.raison}</p>
-              <button type="button" class="bouton bouton--vert bouton--plein espace" onClick={() => { modeleChoisi.value = null; allerOnglet('/seance'); }}>Voir la séance</button>
+              <p class="texte">{conseil === 'repos' ? `Ta forme est à ${f!.score}, ${intervalle(f!)} : trop bas pour t’entraîner. ${p.modele.nom} attendra demain.` : conseil === 'tard' ? `Commencée maintenant, elle finirait trop près de ton coucher, à ${horloge(coucher)}.` : p.raison}</p>
+              <button type="button" class={`bouton ${conseil === 'seance' ? 'bouton--vert' : 'bouton--fantome'} bouton--plein espace`} onClick={() => { modeleChoisi.value = null; allerOnglet('/seance'); }}>Voir la séance</button>
             </>
           ) : (
             <>
@@ -111,7 +113,7 @@ export function Jour() {
         <div class="bloc bloc--lignes">
           <Rangee nom="Sommeil" valeur={j?.sommeil !== undefined ? heures(j.sommeil) : 'à noter'} detail={cafeTardif !== undefined ? `Café à ${horloge(cafeTardif)}, après ta limite de ${horloge(dernierCafe)}. Ce soir, au lit à ${horloge(coucher)}` : `Ce soir, au lit à ${horloge(coucher)}`} onOuvrir={() => aller('/sommeil')} />
           <Rangee nom="Stress et énergie" valeur={stress !== null ? motStress(stress) : energie ? `${energie.energie} sur 100` : undefined} detail={stress !== null ? `Stress moyen ${stress}${energie ? `, énergie ${energie.energie}` : ''} sur 100` : energie ? 'Énergie estimée. Le stress attend ton pouls' : 'Se calcule avec le pouls de la journée'} onOuvrir={() => aller('/stress')} />
-          {sportsDuJour.value.map((s) => <Rangee key={s.id} nom={s.nom} valeur={`${Math.round(s.dureeSec / 60)} min`} detail="Compté dans la fatigue de tes jambes" onOuvrir={() => aller(`/historique/${s.id}`)} />)}
+          {sportsDuJour.value.map((s) => <Rangee key={s.id} nom={s.nom} valeur={`${Math.round(s.dureeSec / 60)} min`} detail={nommerMuscles(s.exercices[0].slug) ? `Compté dans la fatigue de ${nommerMuscles(s.exercices[0].slug)}` : 'Compté dans tes calories'} onOuvrir={() => aller(`/historique/${s.id}`)} />)}
           {Boolean(j?.pas) && (
             <div class="ligne">
               <span class="ligne__texte"><span class="ligne__nom">Activité</span><span class="ligne__detail">{j!.actif ? `${formatNombre(j!.actif)} kcal dépensées en bougeant` : 'Mesuré par ta montre'}</span></span>

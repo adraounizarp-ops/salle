@@ -36,9 +36,9 @@ export const decrireSerie = (s: Serie, type: TypeExercice): string =>
 /** Le plus petit pas utile sur ce qu'on compte : une répétition, cinq secondes, une minute. */
 export const pasEffort = (type: TypeExercice): number => (type === 'distance_duree' ? 60 : type === 'duree' ? 5 : 1);
 
-/** Au-delà, c'est presque toujours un doigt qui a glissé. */
-export const douteuse = (type: TypeExercice, reps: number, charge: number): boolean =>
-  type === 'charge_reps' ? charge > 400 || reps > 60 : type === 'duree' ? reps > 1800 : type === 'distance_duree' ? reps > 5 * 3600 : reps > 200;
+/** Au-delà, c'est presque toujours un doigt qui a glissé. `repere` : la plus lourde charge connue sur cet exercice. */
+export const douteuse = (type: TypeExercice, reps: number, charge: number, repere = 0): boolean =>
+  type === 'charge_reps' ? charge > (repere > 0 ? Math.max(repere * 1.5, repere + 15) : 400) || reps > 60 : type === 'duree' ? reps > 1800 : type === 'distance_duree' ? reps > 5 * 3600 : reps > 200;
 
 export function tonnageSerie(s: Serie, type: TypeExercice): number {
   if (!produitTonnage(type) || s.echauffement) return 0;

@@ -116,3 +116,8 @@
   font-weight: 600;
   color: var(--blanc);
 }
+
+/* Le jour regardé, nettement sous le repère : corail, comme partout ailleurs. */
+.graphique__barre[data-bas] {
+  fill: var(--corail);
+}

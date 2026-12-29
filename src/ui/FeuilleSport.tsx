@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { aujourdhui } from '../data/etat';
 import { enregistrerSeance, historique, supprimerSeance } from '../data/magasin';
-import { EXERCICES, fiche } from '../data/modele';
+import { EXERCICES, fiche, nommerMuscles } from '../data/modele';
 import { estSport } from '../data/selection';
 import { decaler, midi } from '../data/suivi';
 import { annoncer } from './Annonce';
@@ -31,7 +31,7 @@ export function FeuilleSport({ onFermer }: { onFermer: () => void }) {
   };
 
   return (
-    <Feuille titre="Noter un sport" sous="Une heure compte comme 6 séries pour la fatigue de tes jambes." onFermer={onFermer} pied={<button type="button" class="bouton bouton--vert bouton--plein" disabled={!valide} onClick={() => void enregistrer()}>Enregistrer</button>}>
+    <Feuille titre="Noter un sport" sous={nommerMuscles(slug) ? `Une heure compte comme 6 séries pour la fatigue de ${nommerMuscles(slug)}, et s'ajoute à ton besoin en calories.` : "S'ajoute à ton besoin en calories, sans compter dans ta fatigue."} onFermer={onFermer} pied={<button type="button" class="bouton bouton--vert bouton--plein" disabled={!valide} onClick={() => void enregistrer()}>Enregistrer</button>}>
       <div class="pile">
         <div class="champ" role="group" aria-label="Quel sport ?">
           <span class="champ__nom">Quel sport ?</span>

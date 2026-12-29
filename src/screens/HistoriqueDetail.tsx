@@ -13,7 +13,7 @@ import {
   seriesDures,
   type Serie,
 } from '../data/metriques';
-import { fiche, type Modele, type SeanceFaite } from '../data/modele';
+import { fiche, type Modele, type SeanceFaite, nommerMuscles } from '../data/modele';
 import {
   dateLongue,
   modeleDe,
@@ -93,7 +93,8 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
       {tonnage > 0 && <div class="carte carte--hero">
         <Chiffre
           valeur={tonnage}
-          ecart={reference ? tonnage - reference : undefined}
+          ecart={reference ? Math.round(tonnage) - Math.round(reference) : undefined}
+          neutre={alourdis > 0 && tonnage < reference}
           reference="par rapport à la fois d'avant"
         />
         <div class="carte__barre">
@@ -149,7 +150,7 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
                   <div class="detail-exo__nommage">
                     <p class="detail-exo__nom">{f.nomFr}</p>
                     <p class="detail-exo__meta">
-                      {sport ? 'Compte dans la fatigue de tes jambes, pas dans tes séries' : `${seriesDures(e.series)} ${pluriel(seriesDures(e.series), 'série')}`}
+                      {sport ? (nommerMuscles(e.slug) ? `Compte dans la fatigue de ${nommerMuscles(e.slug)}, pas dans tes séries` : 'Compte dans tes calories, pas dans tes séries') : `${seriesDures(e.series)} ${pluriel(seriesDures(e.series), 'série')}`}
                       {produitTonnage(f.type) ? `, ${formatNombre(t)} kg` : ''}
                     </p>
                   </div>

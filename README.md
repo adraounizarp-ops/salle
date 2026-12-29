@@ -30,11 +30,12 @@ s'affiche avec sa marge, et sans donnée l'app dit ce qu'il manque.
 
 | Calcul | Règle | Appui |
 |---|---|---|
-| Forme (`forme.ts`) | Sommeil 40, VFC 30, pouls au repos 15, muscles 15. VFC et pouls comparés à l'habitude de la personne, VFC en logarithme | [Guide VFC de l'AIS](https://www.ais.gov.au/__data/assets/pdf_file/0013/1130260/HRV-BPG_FINAL.pdf) pour le logarithme. Les poids sont un choix |
-| Récupération des muscles | 72 h pour un repos complet. Une heure de sport compte comme 6 séries de jambes | Conventions, les mêmes pour tous |
+| Forme (`forme.ts`) | Sommeil 40, VFC 30, pouls au repos 15, muscles 15. VFC et pouls comparés à l'habitude de la personne, VFC en logarithme. Niveau habituel : médiane de 14 jours | [Guide VFC de l'AIS](https://www.ais.gov.au/__data/assets/pdf_file/0013/1130260/HRV-BPG_FINAL.pdf) pour le logarithme. Les poids sont un choix |
+| Récupération des muscles | 72 h pour un repos complet. Une heure de sport compte comme 6 séries pour les muscles qu'il fatigue | Conventions, les mêmes pour tous |
+| Repos ou séance | Repos conseillé si la forme reste sous 35 même au mieux de sa marge ; séance remise au lendemain si elle finit à moins d'une heure du coucher | Conventions |
 | Progression (`coach.ts`) | Les répétitions d'abord, puis un cran de charge | Double progression, convention |
 | Volume | Pectoraux, dos et jambes : 10 séries par semaine, 6 avec deux séances ou moins | Repère courant, et convention pour 6. La relation dose-effet est décrite par [Pelland et al.](https://sportrxiv.org/index.php/server/preprint/download/460/967/908), en prépublication |
-| Calories (`nutrition.ts`) | Mifflin-St Jeor, puis l'activité et l'objectif | [À 10 % près chez environ 82 % des 337 adultes d'une étude](https://pubmed.ncbi.nlm.nih.gov/23631843/), moins bien dans d'autres |
+| Calories (`nutrition.ts`) | Mifflin-St Jeor, puis l'activité et l'objectif. Un sport noté s'ajoute, en MET | [À 10 % près chez environ 82 % des 337 adultes d'une étude](https://pubmed.ncbi.nlm.nih.gov/23631843/), moins bien dans d'autres |
 | Protéines | 1,6 g par kg | [Morton et al. 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/) |
 | Café | Dernier café 8 h 45 avant le coucher | Convention |
 | Coucher | Du sommeil en retard avance le coucher, d'une heure au plus | Convention |

@@ -1,6 +1,6 @@
 import { seriesDures } from './metriques';
-import { fiche, nomGroupe, type SeanceFaite } from './modele';
-import { HEURE, borner, decaler, ecartType, heures, midi, moyenne, type Jour, type Profil } from './suivi';
+import { fiche, musclesDuSport, nomGroupe, type SeanceFaite } from './modele';
+import { HEURE, borner, decaler, ecartType, heures, mediane, midi, moyenne, type Jour, type Profil } from './suivi';
 
 /**
  * La forme du jour, sur 100.
@@ -50,12 +50,15 @@ export function recuperation(historique: readonly SeanceFaite[], maintenant: num
     const h = (maintenant - s.date) / HEURE;
     if (h < 0 || h >= 72) continue;
     for (const e of s.exercices) {
-      const g = charge.get(fiche(e.slug).groupe);
-      if (!g) continue;
-      // Une heure de badminton ou de course fatigue les jambes comme six séries : une convention, dite à l'écran.
-      const dures = fiche(e.slug).type === 'distance_duree' ? e.series.reduce((t, x) => t + (x.faite ? x.reps / 600 : 0), 0) : seriesDures(e.series);
-      g.charge += dures * (1 - h / 72);
-      g.date = Math.max(g.date ?? 0, s.date);
+      // Une heure de sport fatigue ses muscles comme six séries : une convention, dite à l'écran.
+      const sport = fiche(e.slug).type === 'distance_duree';
+      const dures = sport ? e.series.reduce((t, x) => t + (x.faite ? x.reps / 600 : 0), 0) : seriesDures(e.series);
+      for (const nom of sport ? musclesDuSport(e.slug) : [fiche(e.slug).groupe]) {
+        const g = charge.get(nom);
+        if (!g) continue;
+        g.charge += dures * (1 - h / 72);
+        g.date = Math.max(g.date ?? 0, s.date);
+      }
     }
   }
   return new Map([...charge].map(([g, c]) => [g, { part: 1 - Math.min(1, c.charge / 12), date: c.date }]));
@@ -154,10 +157,10 @@ export function serieForme(jours: readonly Jour[], historique: readonly SeanceFa
   });
 }
 
-/** Ton niveau habituel : la moyenne des 14 jours d'avant, à partir de 5 jours connus. */
+/** Ton niveau habituel : la médiane des 14 jours d'avant, à partir de 5 jours connus. Une seule mauvaise nuit ne la déplace pas. */
 export function formeHabituelle(serie: readonly { score: number | null }[]): number | null {
   const v = serie.map((s) => s.score).filter((s): s is number => s !== null);
-  return v.length < NUITS_REPERE ? null : Math.round(moyenne(v));
+  return v.length < NUITS_REPERE ? null : Math.round(mediane(v));
 }
 
 export type Niveau = 'haute' | 'normale' | 'basse';

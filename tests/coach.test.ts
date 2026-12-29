@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GROUPES_COMPTES, bilan, bloque, choisirModele, debloquer, effets, progresser, proposer, repli, seriesVisees } from '../src/data/coach';
-import { recuperation } from '../src/data/forme';
+import { GROUPES_COMPTES, bilan, bloque, choisirModele, debloquer, effets, progresser, proposer, repli, reposConseille, seriesVisees, tropTard } from '../src/data/coach';
+import { formeHabituelle, recuperation, type Forme } from '../src/data/forme';
+import { douteuse } from '../src/data/metriques';
 import { estSport, records, recordsRecents, volumeParGroupe } from '../src/data/selection';
 import { MODELES_DE_DEPART } from '../src/data/demarrage';
 import { programme, slugsDuProgramme } from '../src/data/programme';
-import { EXERCICES, fiche, type LigneModele, type SeanceFaite } from '../src/data/modele';
+import { EXERCICES, fiche, kcalDuSport, type LigneModele, type SeanceFaite } from '../src/data/modele';
 import { PROFIL_PAR_DEFAUT, decaler, joursEntre } from '../src/data/suivi';
 
 const M = Date.now();
@@ -73,6 +74,47 @@ describe('ce que la relecture a trouvé', () => {
     const m = { id: 'x', nom: 'X', favorite: false, lignes: [l] };
     const h = [s(6, 60, [7, 7, 7], undefined, l.slug, 'x'), { ...s(2, 55, [7, 7], undefined, l.slug, 'x'), version: 'legere' as const }];
     expect(proposer(m, h, 'prevue', null, M).reference).toBe(1260);
+  });
+});
+
+describe('ce que le contrôle 4 a trouvé', () => {
+  const m = (id: string, slug: string) => ({ id, nom: id, favorite: false, lignes: [{ ...l, slug }] });
+  it('pousser lundi, tirer jeudi : samedi, c’est jambes, même jamais faite', () => {
+    const h = [s(5, 60, [8, 8], undefined, 'bench-press', 'pousser'), s(2, 60, [8, 8], undefined, 'barbell-row', 'tirer')];
+    expect(choisirModele([m('pousser', 'bench-press'), m('tirer', 'barbell-row'), m('jambes', 'squat')], h, M)!.modele.id).toBe('jambes');
+    // Un badminton la veille fatigue les jambes, mais ne remplace pas la séance.
+    expect(choisirModele([m('pousser', 'bench-press'), m('tirer', 'barbell-row'), m('jambes', 'squat')], [...h, s(1, 0, [3600], undefined, 'badminton')], M)!.modele.id).toBe('jambes');
+  });
+  it('la version légère enlève environ 10 % à ce qui était prévu', () => {
+    const x = proposer(m('x', 'bench-press'), [s(3, 70, [12, 12, 12], undefined, 'bench-press', 'x')], 'legere', null, M).lignes[0];
+    expect(x.charge).toBe(65);
+  });
+  it('une séance qui finirait à moins d’une heure du coucher attend demain', () => {
+    expect(tropTard(21 * 60, 45, 21 * 60 + 45)).toBe(true);
+    expect(tropTard(18 * 60, 60, 22 * 60 + 45)).toBe(false);
+    expect(tropTard(23 * 60, 45, 30)).toBe(true);
+    expect(tropTard(60, 45, 23 * 60)).toBe(true);
+    expect(tropTard(7 * 60, 60, 22 * 60)).toBe(false);
+  });
+  it('sous 35 même au mieux, le repos passe avant', () => {
+    expect(reposConseille({ score: 15, marge: 7 } as Forme)).toBe(true);
+    expect(reposConseille({ score: 40, marge: 7 } as Forme)).toBe(false);
+    expect(reposConseille(null)).toBe(false);
+  });
+  it('225 kg aux triceps se remarque, une hausse normale non', () => {
+    expect(douteuse('charge_reps', 10, 225, 30)).toBe(true);
+    expect(douteuse('charge_reps', 10, 35, 30)).toBe(false);
+    expect(douteuse('charge_reps', 10, 12, 4)).toBe(false);
+  });
+  it('chaque sport fatigue ses muscles, et la marche aucun', () => {
+    const jour = (slug: string) => recuperation([s(0, 0, [3600], undefined, slug)], M + 3_600_000);
+    expect(jour('swimming').get('jambes')!.part).toBe(1);
+    expect(jour('swimming').get('dos')!.part).toBeLessThan(0.6);
+    expect(jour('walking').get('jambes')!.part).toBe(1);
+    expect(kcalDuSport('badminton', 5400, 80)).toBe(540);
+  });
+  it('une seule mauvaise nuit ne déplace pas l’habitude', () => {
+    expect(formeHabituelle([88, 87, 86, 88, 15].map((score) => ({ score })))).toBe(87);
   });
 });
 

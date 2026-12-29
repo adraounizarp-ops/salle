@@ -46,7 +46,7 @@ export function CourbeJour({ titre, points, ecrire, debut, fin }: Props) {
             <text class="graphique__axe" x={GAUCHE - 6} y={y(v) + 3.5} text-anchor="end">{v}</text>
           </g>
         ))}
-        {etiquettes.map((m) => <text key={m} class="graphique__axe" x={x(m)} y={H - 5} text-anchor="middle">{Math.floor(m / 60)} h</text>)}
+        {etiquettes.map((m) => <text key={m} class="graphique__axe" x={x(m)} y={H - 5} text-anchor={x(m) > L - 14 ? 'end' : 'middle'}>{Math.floor(m / 60)} h</text>)}
         <path class="graphique__trace" d={trace} />
         {p && <circle class="graphique__point" cx={x(p.minute)} cy={y(p.valeur)} r={5} />}
       </svg>

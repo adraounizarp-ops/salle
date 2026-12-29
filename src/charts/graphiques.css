@@ -121,3 +121,9 @@
 .graphique__barre[data-bas] {
   fill: var(--corail);
 }
+
+.graphique__note {
+  margin-top: 8px;
+  font-size: var(--t-menu);
+  color: var(--gris);
+}

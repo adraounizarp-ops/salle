@@ -87,6 +87,7 @@ export function Forme() {
 
           <div class="bloc">
             <Jours titre="14 derniers jours" points={serieDeForme.value.slice(-14).map((s) => ({ id: s.id, valeur: s.score }))} ecrire={(v) => `${Math.round(v)}`} max={100} reference={niveauHabituel.value} libelleReference="Ton habitude" />
+            <p class="graphique__note">Les jours passés sont calculés à midi.</p>
           </div>
         </div>
       )}

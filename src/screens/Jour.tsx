@@ -23,7 +23,7 @@ export function Jour() {
   const j = jourCourant.value;
   const p = proposition(versionConseillee.value);
   const courante = enCours.value;
-  const faitesEnCours = courante?.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0) ?? 0;
+  const faitesEnCours = courante?.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite && !s.echauffement).length, 0) ?? 0;
   const faites = seancesDuJour.value;
   const b = besoinsLe(aujourdhui.value);
   const conseil = avis.value;
@@ -55,7 +55,7 @@ export function Jour() {
             <h2 class="bloc__titre">Ta nuit n'est pas encore là</h2>
             <p class="texte">
               {nuits === 0
-                ? `Ta forme se calcule avec ta nuit, puis avec ton habitude dès ${NUITS_REPERE} nuits reçues.`
+                ? `Ta forme se calcule avec ta nuit, puis avec ton habitude à partir de la ${NUITS_REPERE + 1}e nuit.`
                 : 'Récupère-la depuis ta montre, ou note juste sa durée.'}
             </p>
             <div class="deux espace">
@@ -99,7 +99,7 @@ export function Jour() {
           <div class="bloc__tete">
             <span class="bloc__titre">Calories</span>
             <span class="ligne__valeur">
-              {b ? (m.kcal <= b.kcal ? `${formatNombre(b.kcal - m.kcal)} kcal à manger` : `${formatNombre(m.kcal - b.kcal)} kcal au-dessus`) : `${formatNombre(m.kcal)} kcal`}
+              {b ? (m.kcal <= b.kcal ? `${formatNombre(b.kcal - m.kcal)} kcal à manger` : `${formatNombre(m.kcal - b.kcal)} kcal au-dessus`) : m.kcal ? `${formatNombre(m.kcal)} kcal` : 'besoin à calculer'}
             </span>
           </div>
           <BarreChargee
@@ -107,7 +107,7 @@ export function Jour() {
             reference={b?.kcal}
             unite="kcal"
           />
-          <p class="gris espace">{repasDuJour.value.length ? repasDuJour.value.map((r) => r.nom).join(', ') : 'Aucun repas noté aujourd’hui'}</p>
+          <p class="gris espace">{!b ? 'Il manque ta taille, ton poids ou ton année de naissance : ouvre Moi, puis Profil.' : repasDuJour.value.length ? repasDuJour.value.map((r) => r.nom).join(', ') : 'Aucun repas noté aujourd’hui'}</p>
         </button>
 
         <div class="bloc bloc--lignes">

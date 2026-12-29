@@ -1,4 +1,4 @@
-import { EXERCICES, type LigneModele, type Modele } from './modele';
+import { EXERCICES, fiche, type LigneModele, type Modele } from './modele';
 import type { Materiel, Profil } from './suivi';
 
 /**
@@ -51,6 +51,22 @@ export function programme(profil: Profil): Modele[] {
     nom, favorite: true, ordre: i,
     lignes: trame.filter(([slug]) => connus.has(slug)).map(([slug, series, reps, reposSec]): LigneModele => ({ slug, series, reps, charge: 0, reposSec })),
   }));
+}
+
+const GROS = ['Machine', 'Poulie', 'Barre', 'Disque'];
+const INTERDITS: Record<Materiel, string[]> = { salle: [], halteres: GROS, corps: [...GROS, 'Haltères', 'Kettlebell', 'Swiss ball'] };
+
+/**
+ * Les modèles que le coach peut proposer avec ton matériel. Rien n'est supprimé :
+ * une séance à la barre attend dans « Mes séances » que tu retrouves une barre.
+ */
+export function proposables(modeles: readonly Modele[], profil: Profil): readonly Modele[] {
+  const actuels = new Set(programme(profil).map((m) => m.id));
+  const faisables = modeles.filter((m) => m.lignes.length > 0 && m.lignes.every((l) => !INTERDITS[profil.materiel].includes(fiche(l.slug).materiel)));
+  const enPlace = faisables.some((m) => actuels.has(m.id));
+  // Un ancien programme de l'appli s'efface devant l'actuel ; tes propres séances restent toujours.
+  const l = faisables.filter((m) => !m.id.startsWith('prog-') || actuels.has(m.id) || (!enPlace && m.id.startsWith(`prog-${profil.materiel}-`)));
+  return l.length ? l : modeles;
 }
 
 /** Pour les tests : aucun exercice de la trame ne doit manquer au catalogue. */

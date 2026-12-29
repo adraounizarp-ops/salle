@@ -1,6 +1,7 @@
 import { computed, effect, signal } from '@preact/signals';
 import { choisirModele, effets, passages, proposer, reposConseille, tropTard, type Version } from './coach';
-import { dette, forme, formeHabituelle, heureDuCoucher, serieForme } from './forme';
+import { dette, endormissement, forme, formeHabituelle, heureDuCoucher, minuteDuReveil, serieForme } from './forme';
+import { proposables } from './programme';
 import { fiche, kcalDuSport } from './modele';
 import { habitudes, historique, journal, jours, mesures, modeles, profil, repas } from './magasin';
 import { besoins, duJour, totaux } from './nutrition';
@@ -34,19 +35,17 @@ export const jourCourant = computed(() => jours.value.find((j) => j.id === aujou
 export const laForme = computed(() => forme(jours.value, historique.value, profilActif.value, aujourdhui.value, maintenant.value));
 export const serieDeForme = computed(() => {
   const s = serieForme(jours.value, historique.value, profilActif.value, aujourdhui.value, 15);
-  // Le point du jour est celui affiché en grand, à la minute près.
-  s[s.length - 1].score = laForme.value?.score ?? null;
   return s;
 });
 export const niveauHabituel = computed(() => formeHabituelle(serieDeForme.value.slice(0, -1)));
 
 /** Le retard de la semaine, et l'heure du coucher qui en tient compte : la même sur tous les écrans. */
 export const maDette = computed(() => dette(jours.value, profilActif.value.besoinSommeil, aujourdhui.value));
-export const monCoucher = computed(() => heureDuCoucher(profilActif.value, maDette.value.minutes));
+export const monCoucher = computed(() => heureDuCoucher(profilActif.value, maDette.value.minutes, endormissement(jours.value, aujourdhui.value)));
 
 // --- Séance --------------------------------------------------------------------------
 
-export const choixDuCoach = computed(() => choisirModele(modeles.value, historique.value, maintenant.value));
+export const choixDuCoach = computed(() => choisirModele(proposables(modeles.value, profilActif.value), historique.value, maintenant.value));
 /** La séance que l'on regarde : celle du coach, sauf si on en a choisi une autre. */
 export const modeleChoisi = signal<string | null>(null);
 export const modeleRegarde = computed(() => modeles.value.find((m) => m.id === modeleChoisi.value && m.lignes.length > 0) ?? choixDuCoach.value?.modele ?? null);
@@ -79,6 +78,8 @@ const depenseMesuree = computed(() => {
 });
 
 export const mesBesoins = computed(() => besoins(profilActif.value, dernierPoids.value, new Date(maintenant.value).getFullYear(), depenseMesuree.value));
+/** La montre compte déjà le sport dans sa moyenne : le noter ne change pas le besoin. */
+export const sportDejaCompte = computed(() => !!mesBesoins.value && !mesBesoins.value.origine.startsWith('Repos'));
 /** Le besoin d'un jour précis : un sport noté ce jour-là s'y ajoute. La montre, elle, l'a déjà compté dans sa moyenne. */
 export function besoinsLe(id: string) {
   const b = mesBesoins.value;
@@ -105,11 +106,13 @@ const poulsHabituel = computed(() => {
   const v = jours.value.filter((j) => j.poulsRepos !== undefined).slice(-14).map((j) => j.poulsRepos!);
   return v.length ? moyenne(v) : undefined;
 });
-export const stressDuJour = computed(() => courbeStress(jourCourant.value, profilActif.value, poulsHabituel.value, new Date(maintenant.value).getFullYear()).filter((p) => p.minute >= profilActif.value.lever - 30));
+/** Le réveil de ce matin : changer l'heure du profil ne réécrit pas une nuit déjà mesurée. */
+export const reveil = computed(() => minuteDuReveil(jourCourant.value, profilActif.value));
+export const stressDuJour = computed(() => courbeStress(jourCourant.value, profilActif.value, poulsHabituel.value, new Date(maintenant.value).getFullYear()).filter((p) => p.minute >= reveil.value - 30));
 export const energieDuJour = computed(() => {
   // Avant le lever, la journée n'a pas commencé.
-  if (!laForme.value || minuteDuJour(maintenant.value) < profilActif.value.lever) return [];
-  return courbeEnergie(laForme.value.score, profilActif.value.lever, minuteDuJour(maintenant.value), stressDuJour.value, seancesDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: seriesSeance(s) })));
+  if (!laForme.value || minuteDuJour(maintenant.value) < reveil.value) return [];
+  return courbeEnergie(laForme.value.score, reveil.value, minuteDuJour(maintenant.value), stressDuJour.value, seancesDuJour.value.map((s) => ({ minute: minuteDuJour(s.date), series: seriesSeance(s) })));
 });
 
 // --- Habitudes -------------------------------------------------------------------------------

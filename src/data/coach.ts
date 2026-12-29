@@ -116,7 +116,9 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   const legere = p ? undefined : passages(historique, l.slug, true).at(-1);
   if (legere) {
     const c = Math.max(...legere.series.map((s) => s.charge));
-    return { ...l, charge: c, avant: c, vise: l.reps[0], sens: 'tient', raison: c > 0 ? `${formatCharge(c)} kg en version légère : repars de là.` : 'Fait en version légère : repars de là.' };
+    const faites = Math.min(...legere.series.filter((s) => s.charge === c).map((s) => s.reps));
+    // Une série de plus, et jamais moins de répétitions que le jour allégé.
+    return { ...l, charge: c, avant: c, vise: borner(faites, l.reps[0], Math.max(faites, l.reps[1])), sens: 'tient', raison: `Fait en version légère${c > 0 ? ` à ${formatCharge(c)} kg` : ''} : refais autant, sur ${l.series} séries.` };
   }
   if (!p) return { ...l, avant: null, vise: l.reps[1], sens: 'neuf', raison: f.type !== 'charge_reps' ? 'Première fois.' : l.charge > 0 ? 'Première fois : charge à ajuster.' : 'Première fois : note la charge que tu prends.' };
 
@@ -143,7 +145,7 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
       return { ...base, charge, reps: [bas, reps + 1], vise: reps + 1, sens: 'tient', raison: `${formatCharge(pas)} kg de plus, c'est ${Math.round((pas / charge) * 100)} % : passe d'abord à ${reps + 1} répétitions.` };
     }
     const vise = borner(attendu, 1, haut);
-    return { ...base, charge: charge + pas, vise, sens: 'monte', raison: `${lourdes.length} × ${reps} à ${formatCharge(charge)} kg : tu montes de ${formatCharge(pas)} kg.` };
+    return { ...base, charge: charge + pas, vise, sens: 'monte', raison: `${lourdes.length} × ${reps} à ${formatCharge(charge)} kg : tu montes de ${formatCharge(pas)} kg${vise < bas ? `, donc ${vise} suffisent au début` : ''}.` };
   }
   const allege = allegement(historique, l.slug);
   if (allege !== null) return { ...base, charge: allege, vise: haut, sens: 'baisse', raison: `${sansProgres(historique, l.slug)} séances sans progrès : une fois plus léger, puis tu remontes.` };
@@ -156,7 +158,7 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   }
   if (reps >= haut && dur) return { ...base, charge, sens: 'tient', raison: `${reps} répétitions, mais à fond : refais-les avec une en réserve, puis tu montes.` };
   if (reps >= haut) return { ...base, charge, sens: 'tient', raison: `Réussi sur ${lourdes.length} série${lourdes.length > 1 ? 's' : ''} seulement : confirme sur ${l.series}.` };
-  return { ...base, charge, sens: 'tient', raison: `À ${l.series} × ${haut}, la charge monte.` };
+  return { ...base, charge, sens: 'tient', raison: `Fais ${l.series} × ${haut} et la charge montera.` };
 }
 
 // --- Choix de la séance -------------------------------------------------------------
@@ -330,7 +332,9 @@ export function bilan(historique: readonly SeanceFaite[], modeles: readonly Mode
   const cible = seriesVisees(joursVises);
   const volume = new Map(volumeParGroupe(historique, 7).map((v) => [v.groupe, v.series]));
   const vises = new Set(modeles.flatMap((m) => m.lignes.map((l) => fiche(l.slug).groupe)));
-  const faible = GROUPES_COMPTES.filter((g) => vises.has(g)).map((g) => ({ g, n: volume.get(g) ?? 0 })).sort((a, b) => a.n - b.n)[0];
+  // Un groupe que l'appli a elle-même allégé cette semaine ne se fait pas reprocher ses séries.
+  const alleges = new Set(semaine.filter((s) => s.version).flatMap((s) => s.exercices.map((e) => fiche(e.slug).groupe)));
+  const faible = GROUPES_COMPTES.filter((g) => vises.has(g) && !alleges.has(g)).map((g) => ({ g, n: volume.get(g) ?? 0 })).sort((a, b) => a.n - b.n)[0];
   if (semaine.length >= joursVises && faible && faible.n < cible) {
     constats.push({ sens: 'note', titre: `${nomGroupe(faible.g)} : ${faible.n} série${faible.n > 1 ? 's' : ''}`, detail: `En 7 jours. Vise plutôt ${cible}` });
   }

@@ -53,7 +53,7 @@ describe('ce que le contrôle 3 a trouvé', () => {
     expect(Math.round(f.parts.reduce((t, p) => t + Number(p.points.toFixed(1)), 0))).toBe(f.score);
   });
   it('on ne se couche pas à la même heure avec 6 h 40 de retard', () => {
-    expect(heureDuCoucher(profil).coucher - heureDuCoucher(profil, 400).coucher).toBe(60);
+    expect(heureDuCoucher(profil).coucher - heureDuCoucher(profil, 400).coucher).toBe(30);
     expect(heureDuCoucher(profil, 59).avance).toBe(0);
     expect(heureDuCoucher(profil, 120).avance).toBe(30);
   });

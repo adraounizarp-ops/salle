@@ -89,7 +89,7 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, g
 
   const resultats = useMemo(() => {
     const deja = new Set(repertoire.map((e) => e.slug));
-    const l = EXERCICES.filter((e) => !deja.has(e.slug) && correspond(e));
+    const l = EXERCICES.filter((e) => e.materiel !== 'Sport' && !deja.has(e.slug) && correspond(e));
     return (q ? l.sort((a, b) => pertinence(a, q) - pertinence(b, q)) : l).slice(0, PLAFOND);
   }, [correspond, repertoire, q]);
 

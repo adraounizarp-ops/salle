@@ -1,6 +1,6 @@
 import { Jours } from '../charts/Jours';
 import { laForme, maintenant, niveauHabituel, serieDeForme } from '../data/etat';
-import { GROUPES_SUIVIS, intervalle, recuperation, type Forme as F } from '../data/forme';
+import { GROUPES_SUIVIS, REGLES, intervalle, recuperation, type Forme as F } from '../data/forme';
 import { historique } from '../data/magasin';
 import { nomGroupe } from '../data/modele';
 import { BarreChargee } from '../ui/BarreChargee';
@@ -73,21 +73,21 @@ export function Forme() {
 
           <details class="bloc bloc--lignes">
             <summary class="ligne">
-              <span class="ligne__texte"><span class="ligne__nom">Pourquoi ± {f.marge} ?</span></span>
+              <span class="ligne__texte"><span class="ligne__nom">Refaire le calcul, et pourquoi ± {f.marge}</span></span>
               <Icone nom="chevron-droit" taille={18} />
             </summary>
             <div class="depliant__corps texte pile">
-              <p>Le score est {f.parts.map((p) => virgule(p.points)).join(' + ')} points sur {f.parts.reduce((t, p) => t + p.sur, 0)}, ramenés à 100. Chaque part a son doute :</p>
+              <p>Le score est {f.parts.map((p) => virgule(p.points)).join(' + ')} points sur {f.parts.reduce((t, p) => t + p.sur, 0)}, ramenés à 100. Voici la règle de chaque part, et son doute :</p>
               <ul>
-                {f.parts.map((p) => <li key={p.cle}><strong>{p.nom} ± {p.doute.toFixed(1).replace('.', ',')}</strong>, {p.origine}</li>)}
+                {f.parts.map((p) => <li key={p.cle}><strong>{p.nom}</strong> : {REGLES[p.cle]}. Doute ± {virgule(p.doute)}, {p.origine}.</li>)}
               </ul>
-              <p>Les doutes s'ajoutent en racine de la somme des carrés{f.manques.length ? ', et chaque donnée absente en rajoute' : ''}. Le partage 40, 30, 15, 15 est un choix de cette appli, pas une règle scientifique.</p>
+              <p>Les doutes s'ajoutent en racine de la somme des carrés{f.manques.length ? `, avec ${virgule((100 - f.parts.reduce((t, p) => t + p.sur, 0)) / 4)} pour ce qui manque : un quart des points absents` : ''}. Le partage 40, 30, 15, 15 est un choix de cette appli, pas une règle scientifique.</p>
             </div>
           </details>
 
           <div class="bloc">
             <Jours titre="14 derniers jours" points={serieDeForme.value.slice(-14).map((s) => ({ id: s.id, valeur: s.score }))} ecrire={(v) => `${Math.round(v)}`} max={100} reference={niveauHabituel.value} libelleReference="Ton habitude" />
-            <p class="graphique__note">Les jours passés sont calculés à midi.</p>
+            <p class="graphique__note">Calculée à ton réveil : la séance du jour comptera dans la forme de demain.</p>
           </div>
         </div>
       )}
@@ -102,7 +102,7 @@ export function Forme() {
                 <div class="ligne">
                   <span class="ligne__texte">
                     <span class="ligne__nom">{nomGroupe(g)}</span>
-                    <span class="ligne__detail">{h === null ? 'Pas travaillé depuis 3 jours' : h < 1 ? 'Travaillé à l’instant' : `Travaillé il y a ${h} h`}</span>
+                    <span class="ligne__detail">{h === null ? 'Au repos depuis plus de 3 jours' : h < 1 ? 'Travaillé à l’instant' : `Travaillé il y a ${h} h`}</span>
                   </span>
                   <span class="ligne__valeur">{Math.round(r.part * 100)} %</span>
                 </div>

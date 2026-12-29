@@ -1,6 +1,6 @@
 import { seriesDures } from './metriques';
 import { fiche, musclesDuSport, nomGroupe, type SeanceFaite } from './modele';
-import { HEURE, borner, decaler, ecartType, heures, mediane, midi, moyenne, type Jour, type Profil } from './suivi';
+import { HEURE, borner, decaler, ecartType, heures, mediane, midi, minuteDuJour, moyenne, type Jour, type Profil } from './suivi';
 
 /**
  * La forme du jour, sur 100.
@@ -64,6 +64,21 @@ export function recuperation(historique: readonly SeanceFaite[], maintenant: num
   return new Map([...charge].map(([g, c]) => [g, { part: 1 - Math.min(1, c.charge / 12), date: c.date }]));
 }
 
+/** Le réveil : celui que la montre a vu, sinon l'heure du profil. En minutes depuis minuit. */
+export function minuteDuReveil(j: Jour | undefined, profil: Profil): number {
+  const fin = j?.segments?.at(-1)?.fin;
+  return fin === undefined ? profil.lever : minuteDuJour(fin);
+}
+const instantDuReveil = (j: Jour, profil: Profil) => j.segments?.at(-1)?.fin ?? midi(j.id) + (profil.lever - 720) * 60_000;
+
+/** Ce que vaut chaque part, dit en clair : de quoi refaire le calcul à la main. */
+export const REGLES: Record<ClePart, string> = {
+  sommeil: '0 point à la moitié de ton besoin, 40 quand il est couvert, en ligne droite entre les deux',
+  vfc: '20 points à ton habitude, 8 de plus ou de moins par écart type',
+  pouls: '10 points à ton habitude, 4 de plus ou de moins par écart type',
+  muscles: 'la récupération moyenne des 5 groupes, sur 15',
+};
+
 // --- Score ---------------------------------------------------------------------
 
 /** Les valeurs des 60 jours d'avant, sans le jour jugé : on ne se compare pas à soi-même. */
@@ -77,7 +92,7 @@ export function forme(
   historique: readonly SeanceFaite[],
   profil: Profil,
   cle: string,
-  maintenant = midi(cle),
+  maintenant = Infinity,
 ): Forme | null {
   const j = jours.find((x) => x.id === cle);
   if (!j || (j.sommeil === undefined && j.vfc === undefined && j.poulsRepos === undefined)) return null;
@@ -119,17 +134,18 @@ export function forme(
     const z = (moyenne(reposes) - j.poulsRepos) / dispersion;
     parts.push({
       cle: 'pouls', nom: 'Pouls au repos', sur: SUR.pouls, points: borner(10 + 4 * z, 0, SUR.pouls),
-      detail: `${j.poulsRepos} bpm, ${Math.round(moyenne(reposes))} d’habitude`,
+      detail: `${j.poulsRepos} bpm, ${moyenne(reposes).toFixed(1).replace('.', ',')} d’habitude`,
       doute: 4 / dispersion, origine: 'relevé à 1 battement près',
     });
   }
 
-  const recup = recuperation(historique, maintenant);
+  // Au réveil, pas maintenant : la séance du jour fatigue la forme de demain, jamais celle de ce matin.
+  const recup = recuperation(historique, Math.min(maintenant, instantDuReveil(j, profil)));
   const pire = [...recup].sort((a, b) => a[1].part - b[1].part)[0];
   parts.push({
     cle: 'muscles', nom: 'Muscles', sur: SUR.muscles,
     points: SUR.muscles * moyenne([...recup.values()].map((r) => r.part)),
-    detail: pire[1].part > 0.95 ? 'Aucune séance récente à récupérer' : `Moyenne de tes 5 groupes. Le plus entamé, ${nomGroupe(pire[0]).toLowerCase()}, est récupéré à ${Math.round(pire[1].part * 100)}\u00a0%`,
+    detail: pire[1].part > 0.95 ? 'Aucune séance récente à récupérer' : `Moyenne de tes 5 groupes au réveil. Le plus entamé, ${nomGroupe(pire[0]).toLowerCase()}, était récupéré à ${Math.round(pire[1].part * 100)}\u00a0%`,
     doute: 2, origine: 'règle des 72 h, la même pour tous',
   });
 
@@ -168,21 +184,37 @@ export const niveau = (score: number): Niveau => (score >= 70 ? 'haute' : score 
 
 // --- Sommeil --------------------------------------------------------------------
 
+/** La montre se trompe d'une vingtaine de minutes : en dessous, ce n'est ni un retard ni une avance. */
+export const MARGE_NUIT = 20;
+
 /** Ce qui manque sur les 7 dernières nuits connues. Une grosse nuit rembourse. */
 export function dette(jours: readonly Jour[], besoin: number, cle: string): { minutes: number; nuits: number } {
   const debut = decaler(cle, -6);
   const nuits = jours.filter((j) => j.id >= debut && j.id <= cle && j.sommeil !== undefined);
-  return { minutes: Math.max(0, nuits.reduce((t, j) => t + besoin - j.sommeil!, 0)), nuits: nuits.length };
+  return { minutes: Math.max(0, nuits.reduce((t, j) => t + (Math.abs(besoin - j.sommeil!) < MARGE_NUIT ? 0 : besoin - j.sommeil!), 0)), nuits: nuits.length };
 }
 
 /**
  * Se coucher à temps : besoin, plus un quart d'heure pour s'endormir. Dernier
  * café 8 h 45 avant. Le retard de la semaine se rattrape par petits bouts, une
- * heure plus tôt au maximum.
+ * demi-heure plus tôt au maximum. Et si tu t'endors bien plus tard que l'idéal,
+ * on avance d'une demi-heure à la fois : un conseil intenable ne sert à rien.
  */
-export function heureDuCoucher(profil: Profil, retard = 0): { coucher: number; dernierCafe: number; avance: number } {
-  const avance = retard >= 60 ? borner(Math.round(retard / 60) * 15, 15, 60) : 0;
-  const coucher = (((profil.lever - profil.besoinSommeil - 15 - avance) % 1440) + 1440) % 1440;
-  return { avance, coucher, dernierCafe: (coucher - 525 + 1440) % 1440 };
+export function heureDuCoucher(profil: Profil, retard = 0, habituel?: number): { coucher: number; dernierCafe: number; avance: number; ideal: number; palier: boolean } {
+  const tour = (m: number) => ((m % 1440) + 1440) % 1440;
+  const avance = retard >= 60 ? borner(Math.round(retard / 60) * 15, 15, 30) : 0;
+  const ideal = tour(profil.lever - profil.besoinSommeil - 15 - avance);
+  const plusTard = habituel === undefined ? 0 : tour(habituel - ideal + 720) - 720;
+  const palier = plusTard > 45;
+  const coucher = palier ? Math.round(tour(habituel! - 30) / 5) * 5 % 1440 : ideal;
+  return { avance, ideal, palier, coucher, dernierCafe: tour(coucher - 525) };
+}
+
+/** L'heure où tu t'endors d'habitude : la médiane des 7 dernières nuits vues par la montre, à partir de 3. */
+export function endormissement(jours: readonly Jour[], cle: string): number | undefined {
+  const debut = decaler(cle, -6);
+  // Compté depuis midi : 23 h 50 et 0 h 10 se suivent.
+  const v = jours.filter((j) => j.id >= debut && j.id <= cle && j.segments?.length).map((j) => (minuteDuJour(j.segments![0].debut) + 720) % 1440);
+  return v.length < 3 ? undefined : (mediane(v) + 720) % 1440;
 }
 

@@ -38,7 +38,9 @@ s'affiche avec sa marge, et sans donnée l'app dit ce qu'il manque.
 | Calories (`nutrition.ts`) | Mifflin-St Jeor, puis l'activité et l'objectif. Un sport noté s'ajoute, en MET | [À 10 % près chez environ 82 % des 337 adultes d'une étude](https://pubmed.ncbi.nlm.nih.gov/23631843/), moins bien dans d'autres |
 | Protéines | 1,6 g par kg | [Morton et al. 2018](https://pubmed.ncbi.nlm.nih.gov/28698222/) |
 | Café | Dernier café 8 h 45 avant le coucher | Convention |
-| Coucher | Du sommeil en retard avance le coucher, d'une heure au plus | Convention |
+| Coucher | Du sommeil en retard avance le coucher, d'une demi-heure au plus. Moins de 20 min d'écart ne compte pas : c'est la précision de la montre. Si tu t'endors plus de 45 min après l'idéal, on avance d'une demi-heure à la fois | Conventions |
+| Matériel (`programme.ts`) | Le coach laisse de côté les séances qui demandent un matériel absent. Rien n'est supprimé | Convention |
+| Forme du jour | Calculée au réveil. La séance du jour compte dans la forme du lendemain | Convention |
 | Stress et énergie (`stress.ts`) | Écart entre le pouls du moment et le pouls au repos, hors séance | Estimation maison, pas une mesure |
 
 Rien de tout cela n'est un avis médical.

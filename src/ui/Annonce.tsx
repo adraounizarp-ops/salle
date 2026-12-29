@@ -13,7 +13,7 @@ export function Annonce() {
   const a = courante.value;
   useEffect(() => {
     if (!a) return;
-    const t = setTimeout(() => { if (courante.value === a) courante.value = null; }, a.annuler ? 6000 : 3000);
+    const t = setTimeout(() => { if (courante.value === a) courante.value = null; }, a.annuler ? 4500 : 2200);
     return () => clearTimeout(t);
   }, [a]);
   if (!a) return null;

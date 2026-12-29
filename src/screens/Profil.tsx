@@ -1,11 +1,13 @@
 import { useRef, useState } from 'preact/hooks';
 import { retour } from '../app/routeur';
-import { dernierPoids, profilActif } from '../data/etat';
+import { dernierPoids, modeleChoisi, profilActif } from '../data/etat';
 import { enCours, enregistrerMesure, enregistrerModele, enregistrerProfil, historique, importer, modeles, profil, supprimerModele } from '../data/magasin';
 import { MODELES_DE_DEPART } from '../data/demarrage';
 import { formatCharge, pluriel } from '../data/metriques';
+import { Confirmation } from '../ui/Confirmation';
 import { programme } from '../data/programme';
 import { PROFIL_PAR_DEFAUT, heures, type Materiel, type Objectif, type Profil as P } from '../data/suivi';
+import type { Modele } from '../data/modele';
 import { annoncer } from '../ui/Annonce';
 import { Ecran } from '../ui/Ecran';
 import { BESOINS, depuisHeure, versHeure } from './Sommeil';
@@ -85,21 +87,37 @@ export function Profil() {
   const [b, setB] = useState(() => depuisProfil(profilActif.value, dernierPoids.value));
   const [erreur, setErreur] = useState('');
   const maj = (m: Partial<Brouillon>) => { setErreur(''); setB({ ...b, ...m }); };
+  const [aPreparer, setAPreparer] = useState<{ modeles: Modele[]; change: boolean } | null>(null);
   const enregistrer = async () => {
     const e = verifier(b);
     if (e) return setErreur(e);
-    await enregistrerProfil(await sauver(b));
-    annoncer('Profil enregistré');
-    retour();
+    const avant = profilActif.value;
+    const p = await sauver(b);
+    await enregistrerProfil(p);
+    // Un autre matériel ou un autre rythme demande d'autres séances : on les propose, sans toucher aux tiennes.
+    const manquent = programme(p).filter((m) => !modeles.value.some((x) => x.id === m.id));
+    if (manquent.length && (avant.materiel !== p.materiel || avant.joursParSemaine !== p.joursParSemaine)) return setAPreparer({ modeles: manquent, change: avant.materiel !== p.materiel && p.materiel !== 'salle' });
+    fini('Profil enregistré');
   };
+  const fini = (texte: string) => { annoncer(texte); retour(); };
   return (
     <Ecran titre="Profil" onRetour={retour} pied={<div class="pile">{erreur && <p class="erreur" role="alert">{erreur}</p>}<button type="button" class="bouton bouton--vert bouton--plein" onClick={() => void enregistrer()}>Enregistrer</button></div>}>
       <div class="pile pile--large">
         <Champs etape="but" b={b} maj={maj} />
         <Champs etape="corps" b={b} maj={maj} />
         <Champs etape="sommeil" b={b} maj={maj} />
-        <p class="gris">Changer l'objectif ou le rythme ne touche pas à tes séances : tu les modifies dans Séance, « Mes séances ».</p>
+        <p class="gris">Si tu changes de matériel ou de rythme, l'appli te propose les séances qui vont avec. Les tiennes restent dans Séance, « Mes séances ».</p>
       </div>
+      {aPreparer && (
+        <Confirmation
+          neutre
+          titre={`Ajouter ${aPreparer.modeles.length} séances ?`}
+          texte={`${aPreparer.modeles.map((m) => m.nom).join(', ')}${aPreparer.change ? ', avec ce que tu as' : ''}. Tes séances actuelles restent dans « Mes séances ».${aPreparer.change ? ' Le coach laisse de côté celles qui demandent un matériel que tu n’as pas.' : ''}`}
+          action="Les ajouter"
+          onConfirmer={async () => { for (const m of aPreparer.modeles) await enregistrerModele(m); modeleChoisi.value = null; fini('Séances ajoutées'); }}
+          onFermer={() => fini('Profil enregistré')}
+        />
+      )}
     </Ecran>
   );
 }

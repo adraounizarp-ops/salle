@@ -94,7 +94,7 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
         <Chiffre
           valeur={tonnage}
           ecart={reference ? Math.round(tonnage) - Math.round(reference) : undefined}
-          neutre={alourdis > 0 && tonnage < reference}
+          neutre={(alourdis > 0 && tonnage < reference) || Math.abs(tonnage - reference) < reference * 0.02}
           reference="par rapport à la fois d'avant"
         />
         <div class="carte__barre">

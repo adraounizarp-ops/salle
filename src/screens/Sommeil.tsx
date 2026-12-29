@@ -2,8 +2,8 @@ import { useState } from 'preact/hooks';
 import { aller, retour } from '../app/routeur';
 import { Jours } from '../charts/Jours';
 import { Nuit } from '../charts/Nuit';
-import { aujourdhui, mesEffets, profilActif } from '../data/etat';
-import { dette, heureDuCoucher } from '../data/forme';
+import { aujourdhui, mesEffets, monCoucher, profilActif } from '../data/etat';
+import { MARGE_NUIT, dette } from '../data/forme';
 import { enregistrerProfil, jours, noterSommeil, remettreJour } from '../data/magasin';
 import { dateLongue } from '../data/selection';
 import { decaler, heures, horloge, midi, moyenne } from '../data/suivi';
@@ -26,7 +26,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
   const nuits = Array.from({ length: 14 }, (_, i) => decaler(cle, i - 13)).map((id) => ({ id, valeur: par.get(id) ?? null }));
   const connues = nuits.map((n) => n.valeur).filter((v): v is number => v !== null);
   const d = dette(jours.value, p.besoinSommeil, cle);
-  const { avance, coucher, dernierCafe } = heureDuCoucher(p, d.minutes);
+  const { avance, coucher, dernierCafe, ideal, palier } = monCoucher.value;
   const ecart = j?.sommeil !== undefined ? j.sommeil - p.besoinSommeil : 0;
 
   return (
@@ -37,7 +37,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
             <>
               <div class="grand grand--moyen">{heures(j.sommeil)}</div>
               <p class="texte">
-                {Math.abs(ecart) < 10 ? 'Ton besoin est couvert.' : ecart < 0 ? <><span class="bas">{heures(ecart)} de moins</span> que ton besoin de {heures(p.besoinSommeil)}.</> : `${heures(ecart)} de plus que ton besoin de ${heures(p.besoinSommeil)}.`}
+                {Math.abs(ecart) < MARGE_NUIT ? `Ton besoin de ${heures(p.besoinSommeil)} est couvert, à ${MARGE_NUIT} min près : c’est la précision de la montre.` : ecart < 0 ? <><span class="bas">{heures(ecart)} de moins</span> que ton besoin de {heures(p.besoinSommeil)}.</> : `${heures(ecart)} de plus que ton besoin de ${heures(p.besoinSommeil)}.`}
                 {j.aLaMain && ' Notée à la main.'}
               </p>
               {j.segments && <div class="espace"><Nuit segments={j.segments} /></div>}
@@ -56,7 +56,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
 
         <div class="bloc">
           <h2 class="bloc__titre">Ce soir</h2>
-          <p class="texte">Au lit à <strong>{horloge(coucher)}</strong> pour dormir {heures(p.besoinSommeil)} et te lever à {horloge(p.lever)}{avance > 0 && `, avec ${avance} min d'avance pour rattraper ton retard`}. Dernier café à <strong>{horloge(dernierCafe)}</strong>.</p>
+          <p class="texte">Au lit à <strong>{horloge(coucher)}</strong>{palier ? `, une demi-heure plus tôt que d’habitude. Pour dormir ${heures(p.besoinSommeil)} et te lever à ${horloge(p.lever)}, il faudrait ${horloge(ideal)} : vas-y par étapes` : <> pour dormir {heures(p.besoinSommeil)} et te lever à {horloge(p.lever)}{avance > 0 && `, avec ${avance} min d'avance pour rattraper ton retard`}</>}. Dernier café à <strong>{horloge(dernierCafe)}</strong>.</p>
           <div class="deux espace">
             <label class="champ">
               <span class="champ__nom">Je me lève à</span>

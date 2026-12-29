@@ -76,7 +76,7 @@ export function AjouterAliment({ jour }: { jour: string }) {
         <li><button type="button" class="ligne" onClick={() => remplacer(`/manger/scanner/${jour}`)}><Icone nom="code-barres" taille={20} /><span class="ligne__texte"><span class="ligne__nom">Scanner un code-barres</span></span></button></li>
         <li><button type="button" class="ligne" onClick={() => setChoix({ nom: texte.trim(), grammes: 0, kcal: 0, source: 'main' })}><Icone nom="crayon" taille={20} /><span class="ligne__texte"><span class="ligne__nom">Saisir les calories à la main</span></span></button></li>
       </ul>
-      <p class="gris espace">Valeurs : table Ciqual 2025 de l'Anses. Salle compte 10 % de marge.</p>
+      <p class="gris espace">Valeurs : table Ciqual 2025 de l'Anses. Justes à 10 % près.</p>
 
       {choix && <Doser portion={choix} jour={jour} moment={moment} onMoment={setMoment} onFermer={() => setChoix(null)} onAjoute={() => { setChoix(null); setTexte(''); }} />}
     </Ecran>
@@ -90,7 +90,9 @@ function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { p
   const [nom, setNom] = useState(portion.nom);
   const [kcal, setKcal] = useState('');
   const [prot, setProt] = useState('');
-  const [g, setG] = useState(String(par ?? portion.grammes));
+  // Beurre, huile, pâte à tartiner, noix : on en mange 10 ou 20 g, pas 250.
+  const dense = !main && portion.grammes > 0 && portion.kcal / portion.grammes > 4.5;
+  const [g, setG] = useState(String(par ?? (dense ? 20 : portion.grammes)));
   const n = nombre(g), k = nombre(kcal), pr = nombre(prot);
   const p: Portion | null = main
     ? nom.trim() && k > 0 && k <= 5000 && (prot.trim() === '' || (pr >= 0 && pr <= 400)) ? { nom: nom.trim(), grammes: 0, kcal: Math.round(k), ...(prot.trim() ? { p: pr } : {}), source: 'main' } : null
@@ -99,7 +101,7 @@ function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { p
   const alaPiece = main ? [] : pieces(portion.nom);
   const doses: { g: number; nom: string }[] = [
     ...alaPiece.map((x) => ({ g: x.g, nom: `${x.nom}, ${x.g} g` })), ...(par ? [{ g: par, nom: `1 portion, ${par} g` }] : []),
-    ...(alaPiece.length ? [] : [50, 100, 150, 200, 250]).filter((x) => x !== par).map((x) => ({ g: x, nom: `${x} g` })),
+    ...(alaPiece.length ? [] : dense ? [10, 20, 30, 50, 100] : [50, 100, 150, 200, 250]).filter((x) => x !== par).map((x) => ({ g: x, nom: `${x} g` })),
   ];
 
   return (

@@ -364,7 +364,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                   </button>
                 )}
                 {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge, reglages.value.barre, reglages.value.disques.length ? reglages.value.disques : undefined)}</p>}
-                {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Mets la charge que tu prends : la prochaine séance partira de là.</p>}
+                {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Ta prochaine séance partira de cette charge.</p>}
                 {plusLourd && <p class="saisie__aide">Plus lourd que la dernière fois : une ou deux répétitions de moins, c'est normal.</p>}
               </div>
             )}

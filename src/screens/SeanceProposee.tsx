@@ -134,7 +134,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
         {p.tonnage > 0 && p.lignes.every((l) => !produitTonnage(fiche(l.slug).type) || l.charge > 0) && (
           <div class="bloc">
             <div class="bloc__tete">
-              <h2 class="bloc__titre">Tonnage prévu</h2>
+              <h2 class="bloc__titre">Tonnage prévu, par exercice</h2>
               <span class="ligne__valeur">{formatNombre(p.tonnage)} kg</span>
             </div>
             <BarreChargee

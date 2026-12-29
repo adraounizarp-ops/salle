@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { aujourdhui } from '../data/etat';
+import { aujourdhui, sportDejaCompte } from '../data/etat';
 import { enregistrerSeance, historique, supprimerSeance } from '../data/magasin';
 import { EXERCICES, fiche, nommerMuscles } from '../data/modele';
 import { estSport } from '../data/selection';
@@ -19,6 +19,7 @@ export function FeuilleSport({ onFermer }: { onFermer: () => void }) {
   const m = Number(minutes.replace(',', '.'));
   const valide = Number.isFinite(m) && m >= 1 && m <= 600;
   const noms = [...new Set([slug, ...SPORTS])];
+  const kcal = sportDejaCompte.value ? 'Tes calories ne bougent pas : ta montre compte déjà cet effort dans ta dépense.' : 'Ses calories s’ajoutent à ton besoin du jour.';
 
   const enregistrer = async () => {
     const id = `s${Date.now()}`;
@@ -31,7 +32,7 @@ export function FeuilleSport({ onFermer }: { onFermer: () => void }) {
   };
 
   return (
-    <Feuille titre="Noter un sport" sous={nommerMuscles(slug) ? `Une heure compte comme 6 séries pour la fatigue de ${nommerMuscles(slug)}, et s'ajoute à ton besoin en calories.` : "S'ajoute à ton besoin en calories, sans compter dans ta fatigue."} onFermer={onFermer} pied={<button type="button" class="bouton bouton--vert bouton--plein" disabled={!valide} onClick={() => void enregistrer()}>Enregistrer</button>}>
+    <Feuille titre="Noter un sport" sous={nommerMuscles(slug) ? `Une heure compte comme 6 séries pour la fatigue de ${nommerMuscles(slug)}. ${kcal}` : `Ne compte pas dans ta fatigue. ${kcal}`} onFermer={onFermer} pied={<button type="button" class="bouton bouton--vert bouton--plein" disabled={!valide} onClick={() => void enregistrer()}>Enregistrer</button>}>
       <div class="pile">
         <div class="champ" role="group" aria-label="Quel sport ?">
           <span class="champ__nom">Quel sport ?</span>

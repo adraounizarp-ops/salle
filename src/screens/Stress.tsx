@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { aller, retour } from '../app/routeur';
 import { CourbeJour } from '../charts/CourbeJour';
-import { energieDuJour, laForme, maintenant, profilActif, stressDuJour } from '../data/etat';
+import { energieDuJour, laForme, maintenant, stressDuJour, reveil } from '../data/etat';
 import { motStress } from '../data/stress';
 import { minuteDuJour, moyenne } from '../data/suivi';
 import { Ecran } from '../ui/Ecran';
@@ -13,7 +13,7 @@ export function Stress() {
   const [respirer, setRespirer] = useState(false);
   const s = stressDuJour.value;
   const e = energieDuJour.value;
-  const debut = Math.floor(profilActif.value.lever / 60) * 60;
+  const debut = Math.floor(reveil.value / 60) * 60;
   const fin = Math.max(debut + 360, minuteDuJour(maintenant.value));
   const moy = s.length ? Math.round(moyenne(s.map((x) => x.stress))) : null;
 

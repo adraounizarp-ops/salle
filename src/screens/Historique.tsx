@@ -49,6 +49,12 @@ function ecartAvecPrecedente(historique: readonly SeanceFaite[], s: SeanceFaite)
   return avant > 0 ? tonnageSeance(s) / avant - 1 : null;
 }
 
+/** Un badminton n'est pas une séance de muscu : le Coach ne le compte pas, l'historique le dit à part. */
+const compter = (l: readonly SeanceFaite[]) => {
+  const sports = l.filter(estSport).length, n = l.length - sports;
+  return [n || !sports ? `${n} ${pluriel(n, 'séance')}` : '', sports ? `${sports} ${pluriel(sports, 'sport')}` : ''].filter(Boolean).join(', ');
+};
+
 export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props) {
   if (historique.length === 0) {
     return (
@@ -79,7 +85,7 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
     <Ecran
       onRetour={onRetour}
       titre="Historique"
-      sous={`${historique.length} ${pluriel(historique.length, 'séance')}`}
+      sous={compter(historique)}
     >
       <Section plein>
         <BandeH class="bandeau-mois" aLaFin>
@@ -100,7 +106,7 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
             titre={`${nomMois(g.mois)[0].toUpperCase()}${nomMois(g.mois).slice(1)}${g.annee === new Date().getFullYear() ? '' : ` ${g.annee}`}`}
             suffixe={
               <span class="section__compte donnee">
-                {g.seances.length} {pluriel(g.seances.length, 'séance')}
+                {compter(g.seances)}
               </span>
             }
           >

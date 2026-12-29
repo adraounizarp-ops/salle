@@ -87,7 +87,7 @@ export function SeanceDetail({
         </li>
       </ul>}
 
-      <p class="detail__quand">{derniere ? `Faite ${ilYA(derniere.date)}. Les charges tiennent compte de ce jour-là.` : p?.lignes.some((l) => l.avant !== null) ? 'Jamais faite. Les charges viennent de tes autres séances.' : 'Jamais faite. Tu trouveras tes charges à la première séance.'}</p>
+      <p class="detail__quand">{derniere ? `Faite ${ilYA(derniere.date)}. ${derniere.version === 'legere' ? 'En version légère : elle ne compte pas dans ta progression.' : 'Les charges tiennent compte de ce jour-là.'}` : p?.lignes.some((l) => l.avant !== null) ? 'Jamais faite. Les charges viennent de tes autres séances.' : 'Jamais faite. Tu trouveras tes charges à la première séance.'}</p>
 
       <Section
         titre={`${modele.lignes.length} ${pluriel(modele.lignes.length, 'exercice')}`}

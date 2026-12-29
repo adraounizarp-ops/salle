@@ -52,7 +52,9 @@ export function recuperation(historique: readonly SeanceFaite[], maintenant: num
     for (const e of s.exercices) {
       const g = charge.get(fiche(e.slug).groupe);
       if (!g) continue;
-      g.charge += seriesDures(e.series) * (1 - h / 72);
+      // Une heure de badminton ou de course fatigue les jambes comme six séries : une convention, dite à l'écran.
+      const dures = fiche(e.slug).type === 'distance_duree' ? e.series.reduce((t, x) => t + (x.faite ? x.reps / 600 : 0), 0) : seriesDures(e.series);
+      g.charge += dures * (1 - h / 72);
       g.date = Math.max(g.date ?? 0, s.date);
     }
   }
@@ -124,10 +126,12 @@ export function forme(
   parts.push({
     cle: 'muscles', nom: 'Muscles', sur: SUR.muscles,
     points: SUR.muscles * moyenne([...recup.values()].map((r) => r.part)),
-    detail: pire[1].part > 0.95 ? 'Aucune séance récente à récupérer' : `${nomGroupe(pire[0])} : ${Math.round(pire[1].part * 100)} % de récupéré`,
+    detail: pire[1].part > 0.95 ? 'Aucune séance récente à récupérer' : `Moyenne de tes 5 groupes. Le plus entamé, ${nomGroupe(pire[0]).toLowerCase()}, est récupéré à ${Math.round(pire[1].part * 100)}\u00a0%`,
     doute: 2, origine: 'règle des 72 h, la même pour tous',
   });
 
+  // Arrondi au dixième avant d'additionner : la somme affichée est la somme calculée.
+  for (const p of parts) p.points = Math.round(p.points * 10) / 10;
   const total = parts.reduce((t, p) => t + p.sur, 0);
   const points = parts.reduce((t, p) => t + p.points, 0);
   // Ce qui manque pourrait valoir un quart de plus ou de moins de sa part.
@@ -136,6 +140,9 @@ export function forme(
 
   return { score: Math.round((points / total) * 100), marge: Math.max(1, Math.round(marge)), parts, manques };
 }
+
+/** Le score et ce qu'il peut valoir : un score ne sort jamais de 0 à 100, sa marge non plus. */
+export const intervalle = (f: Pick<Forme, 'score' | 'marge'>) => `entre ${Math.max(0, f.score - f.marge)} et ${Math.min(100, f.score + f.marge)}`;
 
 const attendre = (n: number) => `Encore ${n} nuit${n > 1 ? 's' : ''} pour connaître ton habitude`;
 
@@ -165,9 +172,14 @@ export function dette(jours: readonly Jour[], besoin: number, cle: string): { mi
   return { minutes: Math.max(0, nuits.reduce((t, j) => t + besoin - j.sommeil!, 0)), nuits: nuits.length };
 }
 
-/** Se coucher à temps : besoin, plus un quart d'heure pour s'endormir. Dernier café 8 h 45 avant. */
-export function heureDuCoucher(profil: Profil): { coucher: number; dernierCafe: number } {
-  const coucher = (((profil.lever - profil.besoinSommeil - 15) % 1440) + 1440) % 1440;
-  return { coucher, dernierCafe: (coucher - 525 + 1440) % 1440 };
+/**
+ * Se coucher à temps : besoin, plus un quart d'heure pour s'endormir. Dernier
+ * café 8 h 45 avant. Le retard de la semaine se rattrape par petits bouts, une
+ * heure plus tôt au maximum.
+ */
+export function heureDuCoucher(profil: Profil, retard = 0): { coucher: number; dernierCafe: number; avance: number } {
+  const avance = retard >= 60 ? borner(Math.round(retard / 60) * 15, 15, 60) : 0;
+  const coucher = (((profil.lever - profil.besoinSommeil - 15 - avance) % 1440) + 1440) % 1440;
+  return { avance, coucher, dernierCafe: (coucher - 525 + 1440) % 1440 };
 }
 

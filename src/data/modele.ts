@@ -20,7 +20,12 @@ export interface FicheExercice {
   etirement: boolean;
 }
 
-export const EXERCICES = catalogue.exercices as FicheExercice[];
+/** Les sports qui se notent en minutes. Le catalogue, lui, ne connaît que la salle. */
+const SPORTS: FicheExercice[] = [['badminton', 'Badminton', 'Badminton'], ['football', 'Football', 'Football'], ['basketball', 'Basket', 'Basketball'], ['tennis', 'Tennis', 'Tennis'], ['escalade', 'Escalade', 'Climbing']].map(
+  ([slug, nomFr, nomEn]) => ({ slug, nomFr, nomEn, type: 'distance_duree', leste: false, materiel: 'Sport', muscle: 'Cardio', groupe: 'jambes', secondaires: [], etirement: false }),
+);
+
+export const EXERCICES = [...(catalogue.exercices as FicheExercice[]), ...SPORTS];
 export const GROUPES = catalogue.groupes as { id: string; nom: string }[];
 
 const PAR_SLUG = new Map(EXERCICES.map((e) => [e.slug, e]));

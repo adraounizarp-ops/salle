@@ -44,12 +44,6 @@ export function SeanceDetail({
   // Ce que « Commencer » va lancer : les charges du coach, pas celles notées à la création.
   const p = proposition('prevue', modele);
 
-  const dureeMoy = fois
-    ? Math.round(
-        historique.filter((s) => s.modeleId === modele.id).reduce((t, s) => t + s.dureeSec, 0) / fois / 60,
-      )
-    : 0;
-
   return (
     <Ecran
       titre={modele.nom}
@@ -87,8 +81,8 @@ export function SeanceDetail({
           <span class="stats__nom">kg la dernière fois</span>
         </li>
         <li class="stats__case">
-          <span class="stats__valeur donnee">{dureeMoy}</span>
-          <span class="stats__nom">min en moyenne</span>
+          <span class="stats__valeur donnee">{p?.minutes ?? 0}</span>
+          <span class="stats__nom">min environ</span>
         </li>
       </ul>}
 
@@ -100,7 +94,7 @@ export function SeanceDetail({
           p && p.tonnage > 0 ? <span class="section__compte donnee">{formatNombre(p.tonnage)} kg prévus</span> : undefined
         }
       >
-        <ol class="exos">
+        <ol class="bloc bloc--lignes exos">
           {(p?.lignes ?? []).map((l, i) => {
             const f = fiche(l.slug);
             const [bas, haut] = modele.lignes[i].reps;

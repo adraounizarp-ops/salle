@@ -1,7 +1,6 @@
 import { useState } from 'preact/hooks';
 import { aller, remplacer } from '../app/routeur';
-import { aujourdhui, maintenant, mesBesoins, profilActif } from '../data/etat';
-import { heureDuCoucher } from '../data/forme';
+import { aujourdhui, maintenant, mesBesoins, monCoucher } from '../data/etat';
 import { enregistrerRepas, journalDu, majJournal, repas } from '../data/magasin';
 import { ajouter, retirer } from '../data/manger';
 import { formatNombre } from '../data/metriques';
@@ -31,7 +30,7 @@ export function Manger({ jour }: { jour: string }) {
   const h = tous ? tousHabituels : tousHabituels.slice(0, 4);
   const e = journalDu(jour);
   const cafes = e.cafes ?? [];
-  const { dernierCafe } = heureDuCoucher(profilActif.value);
+  const { dernierCafe } = monCoucher.value;
   const tardif = cafes.map(minuteDuJour).filter((m) => m > dernierCafe).at(-1);
   const titre = jour === auj ? 'Aujourd’hui' : jour === decaler(auj, -1) ? 'Hier' : dateLongue(new Date(midi(jour)));
   const vers = (id: string) => remplacer(id === auj ? '/manger' : `/manger/jour/${id}`);
@@ -51,8 +50,8 @@ export function Manger({ jour }: { jour: string }) {
         <div class="bloc">
           {b ? (
             <div class="grand grand--moyen">
-              <span class={t.kcal > b.kcal ? 'bas' : ''}>{formatNombre(Math.abs(b.kcal - t.kcal))}</span>
-              <span class="grand__unite">kcal {t.kcal > b.kcal ? 'au-dessus' : 'à manger'}</span>
+              <span>{formatNombre(Math.abs(b.kcal - t.kcal))}</span>
+              <span class="grand__unite">kcal {t.kcal > b.kcal ? 'au-dessus de ton besoin' : jour === auj ? 'à manger' : 'sous ton besoin'}</span>
             </div>
           ) : (
             <div class="grand grand--moyen">{formatNombre(t.kcal)}<span class="grand__unite">kcal mangées</span></div>
@@ -105,7 +104,7 @@ export function Manger({ jour }: { jour: string }) {
               </li>
             ))}
             {!tous && tousHabituels.length > 4 && (
-              <li><button type="button" class="ligne" onClick={() => setTous(true)}><span class="ligne__texte gris">Voir {tousHabituels.length - 4} autres</span></button></li>
+              <li><button type="button" class="ligne" onClick={() => setTous(true)}><span class="ligne__texte gris">{tousHabituels.length === 5 ? 'Voir le dernier' : `Voir les ${tousHabituels.length - 4} autres`}</span></button></li>
             )}
           </ul>
         </Section>
@@ -139,7 +138,6 @@ export function Manger({ jour }: { jour: string }) {
             nom="Café"
             valeur={String(cafes.length)}
             detail={tardif !== undefined ? `À ${horloge(tardif)}, après ta limite de ${horloge(dernierCafe)}` : cafes.length && jour === auj ? `Dernier à ${horloge(minuteDuJour(cafes.at(-1)!))}, limite ${horloge(dernierCafe)}` : `Limite ${horloge(dernierCafe)} pour ton coucher`}
-            alerte={tardif !== undefined}
             onMoins={cafes.length ? () => void majJournal(jour, { cafes: cafes.slice(0, -1) }) : undefined}
             onPlus={() => void majJournal(jour, { cafes: [...cafes, jour === auj ? Date.now() : midi(jour) - 3 * 3_600_000].sort((a, z) => a - z).slice(0, 20) })}
           />
@@ -163,10 +161,10 @@ function Macro({ nom, valeur, cible }: { nom: string; valeur: number; cible: num
   );
 }
 
-function Compteur({ nom, valeur, detail, alerte, onMoins, onPlus }: { nom: string; valeur: string; detail: string; alerte?: boolean; onMoins?: () => void; onPlus: () => void }) {
+function Compteur({ nom, valeur, detail, onMoins, onPlus }: { nom: string; valeur: string; detail: string; onMoins?: () => void; onPlus: () => void }) {
   return (
     <div class="ligne">
-      <span class="ligne__texte"><span class="ligne__nom">{nom}</span><span class={`ligne__detail ${alerte ? 'bas' : ''}`}>{detail}</span></span>
+      <span class="ligne__texte"><span class="ligne__nom">{nom}</span><span class="ligne__detail">{detail}</span></span>
       <button type="button" class="bouton-rond" disabled={!onMoins} onClick={onMoins} aria-label={`Enlever : ${nom}`}><Icone nom="moins" taille={18} /></button>
       <span class="compteur__valeur donnee">{valeur}</span>
       <button type="button" class="bouton-rond" onClick={onPlus} aria-label={`Ajouter : ${nom}`}><Icone nom="plus" taille={18} /></button>

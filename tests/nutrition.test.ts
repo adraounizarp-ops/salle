@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { besoins, chercher, codeValide, depenseRepos, doser, habituels, indexer, portionCiqual, portionOff, totaux, type LigneAliment } from '../src/data/nutrition';
+import { EVIDENTS, besoins, chercher, codeValide, depenseRepos, doser, habituels, indexer, pieces, portionCiqual, portionOff, totaux, type LigneAliment } from '../src/data/nutrition';
 import { PROFIL_PAR_DEFAUT, type Repas } from '../src/data/suivi';
 
 const profil = { ...PROFIL_PAR_DEFAUT, sexe: 'h' as const, anneeNaissance: 1996, taille: 180, joursParSemaine: 3 };
@@ -51,6 +51,27 @@ describe('aliments', () => {
     const l = [r('1', 'Skyr', 8), r('2', 'Skyr', 8), r('3', 'Riz', 13), r('4', 'Riz', 13), r('5', 'Pomme', 13)];
     expect(habituels(l, new Date(2026, 11, 29, 13).getTime()).map((h) => h.nom)).toEqual(['Riz', 'Pomme', 'Skyr']);
     expect(habituels(l, new Date(2026, 11, 29, 8).getTime())[0]).toMatchObject({ nom: 'Skyr', fois: 2 });
+  });
+});
+
+describe('les mots de tous les jours', () => {
+  const noms = new Set(lignes.map((l) => l[1]));
+  const premier = (q: string) => chercher(table, q)[0]?.[1];
+  it('chaque raccourci désigne une vraie ligne de la table', () => {
+    expect(Object.values(EVIDENTS).flat().filter((n) => !noms.has(n))).toEqual([]);
+  });
+  it('un mot simple donne l’aliment simple', () => {
+    expect(premier('pâtes')).toContain('Pâtes sèches');
+    expect(premier('banane')).toContain('chair');
+    expect(premier('café')).toContain('prêt à boire');
+    expect(premier('poulet')).toContain('filet');
+    expect(premier('œufs')).toBe('Oeuf dur');
+    expect(premier('skyr')).toContain('protéines');
+    expect(premier('pommes de terre')).toContain('cuite');
+  });
+  it('un œuf se compte à la pièce', () => {
+    expect(pieces('Oeuf dur')[1]).toEqual({ nom: '2 œufs', g: 100 });
+    expect(pieces('Pomme de terre, cuite (aliment moyen)')).toEqual([]);
   });
 });
 

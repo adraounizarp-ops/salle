@@ -1,12 +1,12 @@
 import { useState } from 'preact/hooks';
 import { aller, allerOnglet } from '../app/routeur';
-import { bilan, bloque, debloquer, passages, sansProgres } from '../data/coach';
-import { aujourdhui, laForme, maintenant, mesBesoins, modeleChoisi, profilActif, proposition, seancesDuJour, versionConseillee } from '../data/etat';
-import { dette, heureDuCoucher } from '../data/forme';
+import { bloque, debloquer, passages, sansProgres } from '../data/coach';
+import { aujourdhui, jourCourant, laForme, maDette, mesBesoins, modeleChoisi, monCoucher, profilActif, proposition, seancesDuJour, versionConseillee } from '../data/etat';
+import { NUITS_REPERE, intervalle } from '../data/forme';
 import { historique, jours, modeles } from '../data/magasin';
-import { formatCharge, formatNombre } from '../data/metriques';
+import { formatCharge, formatNombre, pluriel } from '../data/metriques';
 import { fiche } from '../data/modele';
-import { exercicesBloques, repasRecents, resume } from '../data/resume';
+import { exercicesBloques, monBilan, notesPartielles, repasRecents, resume } from '../data/resume';
 import { decaler, heures, horloge, moyenne } from '../data/suivi';
 import { annoncer } from '../ui/Annonce';
 import { Ecran, Section } from '../ui/Ecran';
@@ -20,7 +20,7 @@ const ICONES = { haut: 'fleche-haut', bas: 'fleche-bas', note: 'moins' } as cons
 /** Ce qui a changé, et des réponses calculées sur tes données. */
 export function Coach() {
   const [feuille, setFeuille] = useState(false);
-  const b = bilan(historique.value, modeles.value, profilActif.value.joursParSemaine, maintenant.value);
+  const b = monBilan();
 
   return (
     <Ecran titre="Coach" sous="Des règles fixes appliquées à tes chiffres.">
@@ -81,7 +81,7 @@ function Aujourdhui() {
   return (
     <>
       <p><strong>{p.modele.nom}{p.version === 'legere' ? ', version légère' : ''}</strong>, {p.minutes} minutes. {p.raison}</p>
-      <p>{f ? `Ta forme est à ${f.score}, à ${f.marge} près. ${p.version === 'legere' ? 'Même au mieux de la marge elle reste sous 50, donc on allège.' : 'Rien n’oblige à alléger.'}` : 'Sans ta nuit, je ne tiens compte que du repos de tes muscles.'}</p>
+      <p>{f ? `Ta forme est à ${f.score}, ${intervalle(f)}. ${p.version === 'legere' ? 'Même au mieux elle reste sous 50 : c’est la règle pour alléger.' : 'Rien n’oblige à alléger.'}` : 'Sans ta nuit, je ne tiens compte que du repos de tes muscles.'}</p>
       <button type="button" class="lien" onClick={() => { modeleChoisi.value = null; allerOnglet('/seance'); }}>Voir la séance</button>
     </>
   );
@@ -101,7 +101,6 @@ function Blocages() {
         })}
       </ul>
       {l.length > 3 && <p>Les autres : {l.slice(3).map((s) => fiche(s).nomFr).join(', ')}.</p>}
-      <p>Regarde aussi ton sommeil et tes repas : un blocage vient souvent de là.</p>
     </>
   );
 }
@@ -112,6 +111,7 @@ function Repas() {
   if (!b) return <><p>Il me manque ta taille, ton poids ou ton année de naissance.</p><button type="button" class="lien" onClick={() => aller('/profil')}>Compléter mon profil</button></>;
   if (!r) return <p>Ton besoin est d'environ {formatNombre(b.kcal)} kcal et {b.p} g de protéines par jour. Note au moins deux repas par jour pour que je compare.</p>;
   const e = r.kcal - b.kcal;
+  if (notesPartielles(r)) return <p>Tu as noté {formatNombre(r.kcal)} kcal par jour en moyenne, pour un besoin de {formatNombre(b.kcal)}. C'est si bas qu'il manque sûrement des repas dans tes notes : je ne conclus pas.</p>;
   return (
     <>
       <p>En moyenne <strong>{formatNombre(r.kcal)} kcal</strong> et <strong>{r.p} g</strong> de protéines, sur {r.jours} jour{r.jours > 1 ? 's' : ''} noté{r.jours > 1 ? 's' : ''}. Ton besoin : {formatNombre(b.kcal)} kcal et {b.p} g.</p>
@@ -125,12 +125,12 @@ function Nuits() {
   const p = profilActif.value;
   const v = jours.value.filter((j) => j.id >= decaler(aujourdhui.value, -13) && j.sommeil !== undefined).map((j) => j.sommeil!);
   if (!v.length) return <p>Aucune nuit notée ces deux dernières semaines.</p>;
-  const d = dette(jours.value, p.besoinSommeil, aujourdhui.value);
+  const d = maDette.value;
   const m = moyenne(v);
   return (
     <>
-      <p>{heures(m)} par nuit sur {v.length} nuits, pour un besoin de {heures(p.besoinSommeil)}. {d.minutes >= 60 ? `Il te manque ${heures(d.minutes)} sur les ${d.nuits} dernières.` : 'Pas de retard cette semaine.'}</p>
-      {d.minutes >= 60 && <p>Au lit à {horloge(heureDuCoucher(p).coucher)} ce soir. Le retard se rattrape en plusieurs nuits, pas en une.</p>}
+      <p>{heures(m)} par nuit sur {v.length} {pluriel(v.length, 'nuit')}, pour un besoin de {heures(p.besoinSommeil)}. {d.minutes >= 60 ? `Il te manque ${heures(d.minutes)} sur ${d.nuits > 1 ? `tes ${d.nuits} dernières nuits` : 'ta dernière nuit'}.` : 'Pas de retard cette semaine.'}</p>
+      {d.minutes >= 60 && <p>Au lit à {horloge(monCoucher.value.coucher)} ce soir, {monCoucher.value.avance} min plus tôt que d'habitude. Le retard se rattrape en plusieurs nuits, pas en une.</p>}
       <button type="button" class="lien" onClick={() => aller('/sommeil')}>Voir mes nuits</button>
     </>
   );
@@ -143,7 +143,20 @@ function Recupere() {
     return v.length >= 4 ? moyenne(v) : null;
   };
   const [v7, v28, p7, p28] = [moy(7, 0, (j) => j.vfc), moy(28, 7, (j) => j.vfc), moy(7, 0, (j) => j.poulsRepos), moy(28, 7, (j) => j.poulsRepos)];
-  if (v7 === null || v28 === null || p7 === null || p28 === null) return <p>Il me faut deux semaines de VFC et de pouls au repos pour comparer.</p>;
+  if (v7 === null || v28 === null || p7 === null || p28 === null) {
+    // Pas encore deux semaines : on compare au moins cette nuit aux précédentes, comme le fait Forme.
+    const nuit = jourCourant.value;
+    const avant = l.filter((j) => j.id < aujourdhui.value && j.vfc !== undefined).map((j) => j.vfc!);
+    if (nuit?.vfc === undefined || avant.length < NUITS_REPERE) return <p>Il me faut {NUITS_REPERE} nuits de VFC avant de comparer. J'en ai {avant.length}.</p>;
+    const e = nuit.vfc / moyenne(avant) - 1;
+    return (
+      <>
+        <p>VFC de cette nuit : <strong>{Math.round(nuit.vfc)} ms</strong>, contre {Math.round(moyenne(avant))} en moyenne sur tes {avant.length} nuits d'avant.</p>
+        <p>{e < -0.15 ? 'C’est nettement plus bas : pour cette nuit, tu as mal récupéré.' : e > 0.15 ? 'C’est plus haut que d’habitude : bonne récupération.' : 'C’est dans ton habitude.'} Après deux semaines, je pourrai dire si c'est une tendance.</p>
+        <button type="button" class="lien" onClick={() => aller('/forme')}>Voir ma forme</button>
+      </>
+    );
+  }
   const ev = v7 / v28 - 1, ep = p7 - p28;
   const bas = ev < -0.08 || ep > 3;
   return (

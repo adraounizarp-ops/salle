@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
-import { aller, retour } from '../app/routeur';
+import { useRef, useState } from 'preact/hooks';
+import { retour } from '../app/routeur';
 import { dernierPoids, profilActif } from '../data/etat';
-import { enCours, enregistrerMesure, enregistrerModele, enregistrerProfil, historique, modeles, supprimerModele } from '../data/magasin';
+import { enCours, enregistrerMesure, enregistrerModele, enregistrerProfil, historique, importer, modeles, profil, supprimerModele } from '../data/magasin';
 import { MODELES_DE_DEPART } from '../data/demarrage';
 import { formatCharge, pluriel } from '../data/metriques';
 import { programme } from '../data/programme';
@@ -111,7 +111,7 @@ const lu = (): { etape: number; b: Brouillon } | null => {
   try { return JSON.parse(localStorage.getItem(CLE) ?? 'null'); } catch { return null; }
 };
 const ETAPES: { id: Etape; titre: string; sous: string }[] = [
-  { id: 'but', titre: 'On règle Salle', sous: 'Trois écrans, une minute. Tout se change ensuite dans Moi.' },
+  { id: 'but', titre: 'Bienvenue', sous: 'Trois écrans, une minute. Salle prépare ensuite tes séances et tes calories. Tout se change ensuite dans Moi.' },
   { id: 'corps', titre: 'Ton corps', sous: 'Pour calculer ton besoin en calories. Tu peux laisser vide.' },
   { id: 'sommeil', titre: 'Ton sommeil', sous: 'Pour ton heure de coucher et la limite du café.' },
 ];
@@ -121,6 +121,16 @@ export function Depart() {
   const [{ etape, b }, setEtat] = useState(() => lu() ?? { etape: 0, b: depuisProfil(PROFIL_PAR_DEFAUT, dernierPoids.value) });
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
+  const fichier = useRef<HTMLInputElement>(null);
+  /** Une sauvegarde récente contient le profil, et l'accueil se ferme tout seul ; une ancienne non, et on le demande. */
+  const lire = async (f?: File) => {
+    if (!f) return;
+    try {
+      const x = await importer(await f.text());
+      annoncer(`Restauré : ${x.seances} ${pluriel(x.seances, 'séance')}`);
+      if (profil.value) try { localStorage.removeItem(CLE); } catch { /* sans effet */ }
+    } catch (x) { setErreur((x as Error).message); }
+  };
   const garder = (x: { etape: number; b: Brouillon }) => { setEtat(x); setErreur(''); try { localStorage.setItem(CLE, JSON.stringify(x)); } catch { /* stockage plein : le brouillon ne survivra pas, rien d'autre */ } };
   const e = ETAPES[etape] ?? ETAPES[0];
   const seances = historique.value.length;
@@ -159,7 +169,8 @@ export function Depart() {
     >
       <div class="pile pile--large">
         <Champs etape={e.id} b={b} maj={(m) => garder({ etape, b: { ...b, ...m } })} />
-        {etape === 0 && <button type="button" class="lien" onClick={() => { void enregistrerProfil({ ...PROFIL_PAR_DEFAUT }); aller('/reglages'); }}>J'ai une sauvegarde à importer</button>}
+        {etape === 0 && <button type="button" class="lien" onClick={() => fichier.current?.click()}>J'ai une sauvegarde à importer</button>}
+        <input ref={fichier} type="file" accept="application/json,.json" hidden onChange={(x) => { const i = x.target as HTMLInputElement; void lire(i.files?.[0]); i.value = ''; }} />
       </div>
     </Ecran>
   );

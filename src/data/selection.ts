@@ -21,6 +21,9 @@ export const tonnageSeance = (s: SeanceFaite): number =>
 export const seriesSeance = (s: SeanceFaite): number =>
   s.exercices.reduce((n, e) => n + seriesDures(e.series), 0);
 
+/** Badminton, course, vélo : un sport noté en minutes, pas une séance de musculation. */
+export const estSport = (s: SeanceFaite): boolean => s.exercices.every((e) => fiche(e.slug).type === 'distance_duree');
+
 // --- Fenêtres de temps -------------------------------------------------------
 
 /** Les séances d'une fenêtre glissante. `recul` = 0 pour les 7 derniers jours,
@@ -118,6 +121,9 @@ export interface Record {
 }
 
 /**
+ * Une séance allégée exprès ne fait pas de record. Au-delà de 12 répétitions la
+ * formule dérive : on la bloque à 12, et à égalité le plus de répétitions gagne.
+ *
  * Le meilleur 1RM estimé par exercice. C'est le bon juge d'un record : 100 × 3
  * et 85 × 8 ne se comparent pas à la charge seule.
  */
@@ -125,15 +131,16 @@ export function records(historique: readonly SeanceFaite[]): Map<string, Record>
   const meilleurs = new Map<string, Record>();
 
   for (const s of historique) {
+    if (s.version === 'legere') continue;
     for (const e of s.exercices) {
       if (fiche(e.slug).type !== 'charge_reps') continue;
       for (const serie of e.series) {
         if (serie.echauffement || !serie.faite) continue;
-        const unRm = unRmEpley(serie.charge, serie.reps);
+        const unRm = unRmEpley(serie.charge, Math.min(12, serie.reps));
         if (unRm === null) continue;
 
         const actuel = meilleurs.get(e.slug);
-        if (!actuel || unRm > (actuel.unRm ?? 0)) {
+        if (!actuel || unRm > (actuel.unRm ?? 0) || (unRm === actuel.unRm && serie.reps > actuel.reps)) {
           meilleurs.set(e.slug, { slug: e.slug, charge: serie.charge, reps: serie.reps, unRm, date: s.date });
         }
       }
@@ -142,11 +149,13 @@ export function records(historique: readonly SeanceFaite[]): Map<string, Record>
   return meilleurs;
 }
 
-/** Les records tombés récemment, les plus frais d'abord. */
+/** Les records tombés récemment, les plus frais d'abord. La première fois d'un exercice n'en bat aucun. */
 export function recordsRecents(historique: readonly SeanceFaite[], jours = 30): Record[] {
   const limite = Date.now() - jours * JOUR;
+  const debut = new Map<string, number>();
+  for (const s of historique) for (const e of s.exercices) debut.set(e.slug, Math.min(debut.get(e.slug) ?? Infinity, s.date));
   return [...records(historique).values()]
-    .filter((r) => r.date > limite)
+    .filter((r) => r.date > limite && r.date > debut.get(r.slug)!)
     .sort((a, b) => b.date - a.date);
 }
 
@@ -174,6 +183,8 @@ export function volumeParGroupe(
   for (const s of dansLaFenetre(historique, jours, recul)) {
     for (const e of s.exercices) {
       const f = fiche(e.slug);
+      // Une heure de vélo n'est pas une série dure.
+      if (f.type === 'distance_duree') continue;
       const courant = par.get(f.groupe) ?? { groupe: f.groupe, nom: '', tonnage: 0, series: 0 };
       courant.tonnage += tonnageExerciceFait(e);
       courant.series += seriesDures(e.series);

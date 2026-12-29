@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Modele, SeanceFaite } from '../data/modele';
-import { derniereDe, nombreDe, tonnageSeance } from '../data/selection';
+import { derniereDe } from '../data/selection';
 import { LigneModele } from '../ui/CarteSeance';
 import { Ecran, Section } from '../ui/Ecran';
 import { Icone } from '../ui/Icone';
@@ -56,16 +56,14 @@ export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle,
             </p>
           </div>
         ) : (
-          <ul class="liste-modeles">
+          <ul class="bloc bloc--lignes">
             {visibles.map((m) => {
               const derniere = derniereDe(historique, m.id);
               return (
                 <LigneModele
                   key={m.id}
                   modele={m}
-                  dernierTonnage={derniere && tonnageSeance(derniere)}
                   derniereDate={derniere?.date}
-                  nombreFois={nombreDe(historique, m.id)}
                   onOuvrir={() => onOuvrir(m)}
                   onFavorite={() => onFavorite(m)}
                 />
@@ -75,8 +73,8 @@ export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle,
         )}
       </Section>
 
-      <button type="button" class="ajouter" onClick={onNouvelle}>
-        <Icone nom="plus" taille={18} />
+      <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={onNouvelle}>
+        <Icone nom="plus" taille={16} />
         Créer une séance
       </button>
     </Ecran>

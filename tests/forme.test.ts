@@ -47,6 +47,18 @@ describe('forme', () => {
   });
 });
 
+describe('ce que le contrôle 3 a trouvé', () => {
+  it('la somme des parts affichées donne le score', () => {
+    const f = forme([...nuits(20), auj({ sommeil: 407, vfc: 49.3, vfcN: 7, poulsRepos: 58 })], [seance(20, 'squat', 9)], profil, ID)!;
+    expect(Math.round(f.parts.reduce((t, p) => t + Number(p.points.toFixed(1)), 0))).toBe(f.score);
+  });
+  it('on ne se couche pas à la même heure avec 6 h 40 de retard', () => {
+    expect(heureDuCoucher(profil).coucher - heureDuCoucher(profil, 400).coucher).toBe(60);
+    expect(heureDuCoucher(profil, 59).avance).toBe(0);
+    expect(heureDuCoucher(profil, 120).avance).toBe(30);
+  });
+});
+
 describe('muscles, sommeil, stress', () => {
   it('un groupe travaillé hier est fatigué, plus rien après 72 h', () => {
     expect(recuperation([seance(24, 'squat', 9)], midi(ID)).get('jambes')!.part).toBeCloseTo(0.5, 5);

@@ -26,7 +26,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
   const nuits = Array.from({ length: 14 }, (_, i) => decaler(cle, i - 13)).map((id) => ({ id, valeur: par.get(id) ?? null }));
   const connues = nuits.map((n) => n.valeur).filter((v): v is number => v !== null);
   const d = dette(jours.value, p.besoinSommeil, cle);
-  const { coucher, dernierCafe } = heureDuCoucher(p);
+  const { avance, coucher, dernierCafe } = heureDuCoucher(p, d.minutes);
   const ecart = j?.sommeil !== undefined ? j.sommeil - p.besoinSommeil : 0;
 
   return (
@@ -56,7 +56,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
 
         <div class="bloc">
           <h2 class="bloc__titre">Ce soir</h2>
-          <p class="texte">Au lit à <strong>{horloge(coucher)}</strong> pour dormir {heures(p.besoinSommeil)} et te lever à {horloge(p.lever)}. Dernier café à <strong>{horloge(dernierCafe)}</strong>.</p>
+          <p class="texte">Au lit à <strong>{horloge(coucher)}</strong> pour dormir {heures(p.besoinSommeil)} et te lever à {horloge(p.lever)}{avance > 0 && `, avec ${avance} min d'avance pour rattraper ton retard`}. Dernier café à <strong>{horloge(dernierCafe)}</strong>.</p>
           <div class="deux espace">
             <label class="champ">
               <span class="champ__nom">Je me lève à</span>
@@ -71,7 +71,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
           </div>
           <details>
             <summary class="lien">Comment c'est calculé</summary>
-            <p class="texte">Lever moins besoin, moins 15 minutes pour s'endormir. Pour le café, 8 h 45 avant le coucher : c'est un repère prudent, la sensibilité change beaucoup d'une personne à l'autre. Cette appli ne peut pas te réveiller : garde l'alarme de ta montre.</p>
+            <p class="texte">Lever moins besoin, moins 15 minutes pour s'endormir. Avec du retard, 15 minutes plus tôt par heure manquante, une heure au maximum. Pour le café, 8 h 45 avant le coucher : c'est un repère prudent, la sensibilité change beaucoup d'une personne à l'autre. Cette appli ne peut pas te réveiller : garde l'alarme de ta montre.</p>
           </details>
         </div>
 
@@ -80,7 +80,7 @@ export function Sommeil({ noter }: { noter?: boolean }) {
             <Jours titre="14 nuits" points={nuits} ecrire={heures} max={Math.max(p.besoinSommeil, ...connues) * 1.05} reference={p.besoinSommeil} libelleReference="Ton besoin" />
             <p class="texte espace">
               Moyenne {heures(moyenne(connues))} sur {connues.length} nuit{connues.length > 1 ? 's' : ''}.{' '}
-              {d.minutes >= 60 ? <>Il te manque <strong>{heures(d.minutes)}</strong> sur les {d.nuits} dernières.</> : d.nuits >= 3 ? 'Pas de retard cette semaine.' : ''}
+              {d.minutes >= 60 ? <>Il te manque <strong>{heures(d.minutes)}</strong> sur {d.nuits > 1 ? `tes ${d.nuits} dernières nuits` : 'ta dernière nuit'}.</> : d.nuits >= 3 ? 'Pas de retard cette semaine.' : ''}
             </p>
           </div>
         )}

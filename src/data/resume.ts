@@ -1,12 +1,11 @@
-import { bilan, bloque, passages, sansProgres } from './coach';
-import { aujourdhui, dernierPoids, laForme, maintenant, mesBesoins, profilActif, serieDeForme } from './etat';
-import { dette } from './forme';
+import { bilan, bloque, passages, sansProgres, type Contexte } from './coach';
+import { aujourdhui, dernierPoids, laForme, maDette, maintenant, mesBesoins, monCoucher, profilActif, serieDeForme } from './etat';
 import { habitudes, historique, journal, jours, modeles, repas } from './magasin';
 import { formatCharge, formatNombre } from './metriques';
 import { fiche } from './modele';
 import { duJour, totaux } from './nutrition';
 import { dateLongue, seriesSeance, tonnageSeance } from './selection';
-import { decaler, heures, moyenne } from './suivi';
+import { decaler, heures, horloge, moyenne } from './suivi';
 
 /** Une journée compte pour les moyennes de repas si elle a l'air complète. */
 export function repasRecents(nombre = 7): { jours: number; kcal: number; p: number } | null {
@@ -25,6 +24,21 @@ export const exercicesBloques = () => {
     .sort((a, b) => sansProgres(historique.value, b) - sansProgres(historique.value, a));
 };
 
+/** Sous 60 % du besoin, il manque plus sûrement des repas dans le carnet que dans l'assiette. */
+export const notesPartielles = (r: { kcal: number }) => mesBesoins.value !== null && r.kcal < mesBesoins.value.kcal * 0.6;
+
+/** Le bilan affiché, avec le sommeil et les repas : le même dans Coach et dans le résumé pour Claude. */
+export function monBilan() {
+  const r = repasRecents();
+  const b = mesBesoins.value;
+  const d = maDette.value;
+  const contexte: Contexte = {
+    ...(r && b && r.jours >= 3 && !notesPartielles(r) ? { repas: { ecart: r.kcal - b.kcal, besoin: b.kcal, jours: r.jours } } : {}),
+    ...(d.nuits >= 3 ? { sommeil: { manque: d.minutes, nuits: d.nuits, coucher: horloge(monCoucher.value.coucher) } } : {}),
+  };
+  return bilan(historique.value, modeles.value, profilActif.value.joursParSemaine, maintenant.value, contexte);
+}
+
 const OBJECTIFS = { muscle: 'prendre du muscle', perte: 'perdre du gras', forme: 'rester en forme' };
 
 /** Le texte à relire avant de l'envoyer à Claude. Rien d'autre ne part. */
@@ -36,7 +50,7 @@ export function resume(question: string): string {
   const seances = historique.value.filter((s) => maintenant.value - s.date < 14 * 86_400_000);
   const b = mesBesoins.value;
   const r = repasRecents();
-  const d = dette(jours.value, p.besoinSommeil, aujourdhui.value);
+  const d = maDette.value;
   const l: string[] = [];
 
   l.push(`Mon objectif : ${OBJECTIFS[p.objectif]}, ${p.joursParSemaine} séances par semaine.${dernierPoids.value ? ` Poids : ${formatCharge(dernierPoids.value)} kg.` : ''}`, '');
@@ -44,7 +58,7 @@ export function resume(question: string): string {
     l.push(`FORME : ${f.score}/100 à ${f.marge} près`);
     for (const x of f.parts) l.push(`- ${x.nom} ${Math.round(x.points)}/${x.sur} : ${x.detail}`);
     const s = serieDeForme.value.map((x) => x.score).filter((x): x is number => x !== null);
-    if (s.length > 1) l.push(`- 14 derniers jours : ${s.join(', ')}`);
+    if (s.length > 1) l.push(`- Les ${s.length} derniers jours, aujourd'hui compris : ${s.join(', ')}`);
     l.push('');
   }
   if (nuits.length) l.push(`SOMMEIL : moyenne ${heures(moyenne(nuits.map((n) => n.sommeil!)))} sur ${nuits.length} nuits, besoin ${heures(p.besoinSommeil)}, retard de ${heures(d.minutes)} sur ${d.nuits} nuits`, '');
@@ -59,7 +73,7 @@ export function resume(question: string): string {
   if (r) l.push('', `REPAS : ${formatNombre(r.kcal)} kcal et ${r.p} g de protéines par jour, sur ${r.jours} jours notés${b ? `. Besoin calculé : ${formatNombre(b.kcal)} kcal et ${b.p} g` : ''}`);
   const jnl = journal.value.filter((e) => e.id >= debut && e.repondu);
   if (jnl.length) l.push('', `HABITUDES sur ${jnl.length} soirs : ${habitudes.value.map((h) => [h, jnl.filter((e) => e.habitudes?.includes(h)).length] as const).filter(([, n]) => n > 0).map(([h, n]) => `${h} ${n} fois`).join(', ') || 'aucune cochée'}`);
-  l.push('', `BILAN DE L'APPLI : ${bilan(historique.value, modeles.value, p.joursParSemaine, maintenant.value).constats.map((c) => `${c.titre}, ${c.detail}`).join(' ; ')}`);
+  l.push('', `BILAN DE L'APPLI : ${monBilan().constats.map((c) => `${c.titre}, ${c.detail}`).join(' ; ')}`);
   l.push('', question.trim() ? `Ma question : ${question.trim()}` : 'Dis-moi ce que tu remarques, ce que tu changerais en premier, et ce que ces chiffres ne permettent pas de dire.');
   return l.join('\n');
 }

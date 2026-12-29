@@ -43,6 +43,7 @@ export function FeuilleMesure({ mesure, precedent, onEnregistrer, onFermer }: Pr
   );
   const [photo, setPhoto] = useState(mesure?.photo);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [doute, setDoute] = useState('');
   const fichier = useRef<HTMLInputElement>(null);
 
   const chiffres = Object.fromEntries(
@@ -64,6 +65,19 @@ export function FeuilleMesure({ mesure, precedent, onEnregistrer, onFermer }: Pr
   };
 
   const enregistrer = () => {
+    for (const c of CHAMPS_MESURE) {
+      const texte = valeurs[c.cle]?.trim();
+      if (!texte) continue;
+      const [min, max] = c.cle === 'poids' ? [30, 300] : [10, 250];
+      const v = chiffres[c.cle];
+      if (v === undefined || v < min || v > max) { setDoute(''); return setErreur(`${c.nom} : entre ${min} et ${max} ${c.unite}.`); }
+      const avant = precedent?.[c.cle];
+      // Un doigt qui glisse sur « 7 » au lieu de « 75 » fausserait les calories de tous les jours suivants.
+      if (avant && precedent?.id !== mesure?.id && Math.abs(v - avant) / avant > 0.1 && doute !== `${c.cle}${v}`) {
+        setDoute(`${c.cle}${v}`);
+        return setErreur(`${c.nom} : ${texteDe(avant)} ${c.unite} la dernière fois. Si ${texteDe(v)} est juste, touche encore « Enregistrer ».`);
+      }
+    }
     // Midi plutôt que minuit : un relevé daté du jour ne doit pas basculer la
     // veille selon le fuseau au moment de la relecture.
     const [a, m, j] = date.split('-').map(Number);
@@ -82,14 +96,12 @@ export function FeuilleMesure({ mesure, precedent, onEnregistrer, onFermer }: Pr
       titre={mesure ? 'Modifier le relevé' : 'Nouveau relevé'}
       onFermer={onFermer}
       pied={
-        <button
-          type="button"
-          class="bouton bouton--vert bouton--plein"
-          disabled={!rempli}
-          onClick={enregistrer}
-        >
-          Enregistrer le relevé
-        </button>
+        <div class="pile">
+          {erreur && <p class="erreur" role="alert">{erreur}</p>}
+          <button type="button" class="bouton bouton--vert bouton--plein" disabled={!rempli} onClick={enregistrer}>
+            Enregistrer le relevé
+          </button>
+        </div>
       }
     >
       <div class="mesure">
@@ -108,20 +120,21 @@ export function FeuilleMesure({ mesure, precedent, onEnregistrer, onFermer }: Pr
           {CHAMPS_MESURE.map((c) => (
             <label key={c.cle} class="champ">
               <span class="etiquette">
-                {c.nom} · {c.unite}
+                {c.nom}, {c.unite}
               </span>
               <input
                 class="champ__saisie donnee"
                 type="text"
                 inputMode="decimal"
                 enterKeyHint="next"
-                placeholder={texteDe(precedent?.[c.cle]) || '—'}
+                placeholder={texteDe(precedent?.[c.cle]) || ''}
                 value={valeurs[c.cle]}
                 onInput={(e) => {
                   const v = (e.target as HTMLInputElement).value;
                   // Forme fonctionnelle : deux champs modifiés dans le même
                   // tour — collage, remplissage automatique — se perdraient
                   // l'un l'autre en repartant d'un instantané périmé.
+                  setErreur(null);
                   setValeurs((precedentes) => ({ ...precedentes, [c.cle]: v }));
                 }}
               />
@@ -163,7 +176,6 @@ export function FeuilleMesure({ mesure, precedent, onEnregistrer, onFermer }: Pr
           />
         </div>
 
-        {erreur && <p class="mesure__erreur">{erreur}</p>}
       </div>
     </Feuille>
   );

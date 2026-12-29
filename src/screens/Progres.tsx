@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { Courbe } from '../charts/Courbe';
-import { formatCharge, formatNombre, pluriel, unRmEpley } from '../data/metriques';
+import { formatCharge, pluriel, unRmEpley } from '../data/metriques';
 import {
   CHAMPS_MESURE,
   fiche,
@@ -140,8 +140,6 @@ function ParSeance({ modeles, historique }: { modeles: Modele[]; historique: Sea
   }
 
   const tonnages = serieTonnage(historique, choisi.id);
-  const dernier = tonnages[tonnages.length - 1];
-  const premier = tonnages[0];
 
   return (
     <>
@@ -170,18 +168,6 @@ function ParSeance({ modeles, historique }: { modeles: Modele[]; historique: Sea
         </div>
       </Section>
 
-      <Section titre="Depuis la première fois">
-        <div class="carte">
-          <p class="bilan donnee" data-sens={dernier >= premier ? 'haut' : 'bas'}>
-            {dernier >= premier ? '+' : '−'}
-            {formatNombre(Math.abs(dernier - premier))} kg
-          </p>
-          <p class="bilan__note">
-            {formatNombre(premier)} kg la première fois, {formatNombre(dernier)} kg la dernière —
-            sur {tonnages.length} {pluriel(tonnages.length, 'exécution')}.
-          </p>
-        </div>
-      </Section>
     </>
   );
 }
@@ -206,13 +192,13 @@ function ParExercice({ historique }: { historique: SeanceFaite[] }) {
 
   // Le meilleur 1RM estimé de chaque séance où l'exercice apparaît.
   const suite = historique
-    .filter((s) => s.exercices.some((e) => e.slug === choisi.slug))
+    .filter((s) => s.version !== 'legere' && s.exercices.some((e) => e.slug === choisi.slug))
     .sort((a, b) => a.date - b.date)
     .map((s) => {
       const e = s.exercices.find((x) => x.slug === choisi.slug)!;
       const meilleur = e.series
         .filter((x) => !x.echauffement && x.faite)
-        .map((x) => unRmEpley(x.charge, x.reps) ?? 0)
+        .map((x) => unRmEpley(x.charge, Math.min(12, x.reps)) ?? 0)
         .reduce((m, v) => Math.max(m, v), 0);
       return meilleur;
     })
@@ -236,37 +222,36 @@ function ParExercice({ historique }: { historique: SeanceFaite[] }) {
       </BandeH>
 
       {suite.length >= 3 && (
-        <Section titre="1RM estimé (Epley)">
+        <Section titre="Force estimée">
           <div class="carte">
             <Courbe
               titre={fiche(choisi.slug).nomFr}
+              serie="1RM estimé"
+              decimale
               points={suite.map((v, i) => ({ etiquette: `${i + 1}`, valeur: v }))}
               tendance={moyenneMobile(suite, 3)}
             />
             <p class="carte__note">
-              Le 1RM estimé complète le tonnage : il repère un gain de force même quand le volume
-              baisse.
+              1RM estimé : la charge que tu soulèverais une seule fois, calculée depuis tes séries (formule d'Epley). À 5 % près au mieux.
             </p>
           </div>
         </Section>
       )}
 
-      <Section titre="Records">
-        <ul class="recs">
+      <Section titre="Tes meilleures séries">
+        <ul class="bloc bloc--lignes">
           {meilleurs.slice(0, 10).map((r) => (
-            <li key={r.slug} class="rec">
-              <span class="rec__nom">{fiche(r.slug).nomFr}</span>
-              <span class="rec__perf donnee">
-                {formatNombre(r.charge)} kg × {r.reps}
-              </span>
-              <span class="rec__rm donnee">{r.unRm ? `${formatNombre(r.unRm)} kg` : '—'}</span>
-              <span class="rec__quand">{ilYA(r.date)}</span>
+            <li key={r.slug}>
+              <div class="ligne">
+                <span class="ligne__texte">
+                  <span class="ligne__nom">{fiche(r.slug).nomFr}</span>
+                  <span class="ligne__detail">{r.reps} × {formatCharge(r.charge)} kg, {ilYA(r.date)}</span>
+                </span>
+                <span class="ligne__valeur">{r.unRm ? `${formatCharge(r.unRm)} kg` : ''}<span class="gris">1RM estimé</span></span>
+              </div>
             </li>
           ))}
         </ul>
-        <p class="legende-colonne">
-          Colonne de droite : 1RM estimé.
-        </p>
       </Section>
     </>
   );
@@ -318,9 +303,9 @@ function ParMuscle({ historique }: { historique: SeanceFaite[] }) {
         </p>
 
         <p class="carte__note">
-          Entre les deux repères, de {ZONE[0]} à {ZONE[1]} séries par semaine : la fourchette où le
-          volume paye le mieux en hypertrophie. Le tonnage peut grossir en empilant des séries
-          faciles — cette vue l'arbitre.
+          Entre les deux repères, de {ZONE[0]} à {ZONE[1]} séries par semaine : la zone où un
+          muscle grossit le mieux. En dessous, tu progresses aussi, plus lentement. Les bras et les
+          épaules travaillent en plus dans chaque tirage et chaque développé.
         </p>
       </div>
     </Section>

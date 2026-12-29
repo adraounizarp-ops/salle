@@ -131,7 +131,7 @@ export function SeanceEditeur({
             </ol>
           )}
 
-          <button type="button" class="ajouter" onClick={() => setChoix(true)}>
+          <button type="button" class="bouton bouton--fantome bouton--plein espace" onClick={() => setChoix(true)}>
             <Icone nom="plus" taille={18} />
             Ajouter un exercice
           </button>
@@ -250,7 +250,7 @@ function ReglageExercice({
 
         <Reglette
           nom={temps ? 'Durée, au plus' : 'Répétitions, au plus'}
-          suffixeValeur={produitTonnage(f.type) ? `atteint partout : + ${formatCharge(cran(f.slug))} kg` : undefined}
+          suffixeValeur={produitTonnage(f.type) ? `atteint partout : + ${formatCharge(cran(f.slug, ligne.charge || undefined))} kg` : undefined}
           unite={temps ? (facteur === 60 ? 'min' : 's') : undefined}
           valeur={ligne.reps[1] / facteur}
           pas={pas}
@@ -265,7 +265,7 @@ function ReglageExercice({
             unite="kg"
             valeur={ligne.charge}
             suffixeValeur="sert à la première séance seulement"
-            pas={cran(f.slug) || 2.5}
+            pas={cran(f.slug, ligne.charge) || 2.5}
             min={0}
             max={400}
             onChange={(v) => onModifier({ charge: v })}

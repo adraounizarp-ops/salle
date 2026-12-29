@@ -37,6 +37,7 @@ export function Reglages({
 }: Props) {
   const [message, setMessage] = useState<{ ton: 'ok' | 'erreur'; texte: string } | null>(null);
   const [aEffacer, setAEffacer] = useState(false);
+  const [aRemplacer, setARemplacer] = useState<File | null>(null);
   const fichier = useRef<HTMLInputElement>(null);
 
   const disques = reglages.disques.length ? reglages.disques : [...DISQUES_PAR_DEFAUT];
@@ -67,9 +68,15 @@ export function Reglages({
     setMessage({ ton: 'ok', texte: `Fichier ${nom} enregistré.` });
   };
 
-  const importer = async (e: Event) => {
+  const choisir = (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0];
     if (!f) return;
+    // Un carnet vide n'a rien à perdre ; sinon on demande, comme pour « Tout effacer ».
+    if (carnetVide()) void importer(f);
+    else setARemplacer(f);
+  };
+
+  const importer = async (f: File) => {
     try {
       const bilan = await onImporter(await f.text());
       const morceaux = [
@@ -83,7 +90,7 @@ export function Reglages({
     } catch (erreur) {
       setMessage({ ton: 'erreur', texte: (erreur as Error).message });
     }
-    (e.target as HTMLInputElement).value = '';
+    if (fichier.current) fichier.current.value = '';
   };
 
   return (
@@ -209,12 +216,9 @@ export function Reglages({
             type="file"
             accept="application/json,.json"
             class="reglages__fichier"
-            onChange={importer}
+            onChange={choisir}
           />
 
-          <p class="prose prose--note">
-            Importer remplace tout ce qu'il y a dans l'app.
-          </p>
           <p class="prose prose--note">
             Tes photos sont dans le fichier. Il contient aussi tes données de santé : garde-le dans
             un endroit à toi.
@@ -235,6 +239,7 @@ export function Reglages({
           </p>
           <ul class="regles">
             <li>L'échauffement est enregistré, mais ne compte pas.</li>
+            <li>Deux haltères de 20 kg se notent 20 : tu comptes ce que tient une main. Le total sert à te comparer à toi-même.</li>
             <li>Le poids du corps est exclu : sur une traction lestée, seul le lest compte en kilos.</li>
             <li>
               Un exercice au poids du corps, en durée ou en distance n'a pas de tonnage. Il compte en
@@ -272,6 +277,16 @@ export function Reglages({
           </button>
         </div>
       </Section>
+
+      {aRemplacer && (
+        <Confirmation
+          titre="Remplacer ton carnet ?"
+          texte={`Tout ce qu'il y a dans l'app${nombreSeances ? `, dont ${nombreSeances} ${pluriel(nombreSeances, 'séance')},` : ''} sera remplacé par « ${aRemplacer.name} ». Exporte d'abord si tu veux garder ce que tu as.`}
+          action="Remplacer"
+          onConfirmer={() => { const f = aRemplacer; setARemplacer(null); void importer(f); }}
+          onFermer={() => { setARemplacer(null); if (fichier.current) fichier.current.value = ''; }}
+        />
+      )}
 
       {aEffacer && (
         <Confirmation

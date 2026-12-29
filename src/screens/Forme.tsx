@@ -1,6 +1,6 @@
 import { Jours } from '../charts/Jours';
 import { laForme, maintenant, niveauHabituel, serieDeForme } from '../data/etat';
-import { GROUPES_SUIVIS, recuperation, type Forme as F } from '../data/forme';
+import { GROUPES_SUIVIS, intervalle, recuperation, type Forme as F } from '../data/forme';
 import { historique } from '../data/magasin';
 import { nomGroupe } from '../data/modele';
 import { BarreChargee } from '../ui/BarreChargee';
@@ -23,7 +23,7 @@ export function BarreForme({ forme, habitude }: { forme: F; habitude: number | n
   );
 }
 
-const virgule = (n: number) => n.toFixed(0);
+const virgule = (n: number) => n.toFixed(1).replace('.', ',');
 
 export function Forme() {
   const f = laForme.value;
@@ -40,7 +40,7 @@ export function Forme() {
       ) : (
         <div class="pile">
           <div class="bloc">
-            <div class="grand">{f.score}<span class="grand__unite">sur 100, à {f.marge} près</span></div>
+            <div class="grand">{f.score}<span class="grand__unite">sur 100, {intervalle(f)}</span></div>
             <div class="espace"><BarreForme forme={f} habitude={niveauHabituel.value} /></div>
           </div>
 
@@ -109,7 +109,7 @@ export function Forme() {
             );
           })}
         </ul>
-        <p class="gris espace">Règle simple : 12 séries fraîches vident un muscle, 72 h le remplissent. La vraie durée varie selon les gens et les séances.</p>
+        <p class="gris espace">Règle simple : 12 séries fraîches vident un muscle, 72 h le remplissent. Une heure de badminton ou de course compte comme 6 séries de jambes. La vraie durée varie selon les gens et les séances.</p>
       </Section>
     </Ecran>
   );

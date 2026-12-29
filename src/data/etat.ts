@@ -1,11 +1,11 @@
 import { computed, effect, signal } from '@preact/signals';
 import { choisirModele, effets, passages, proposer, type Version } from './coach';
-import { forme, formeHabituelle, serieForme } from './forme';
+import { dette, forme, formeHabituelle, heureDuCoucher, serieForme } from './forme';
 import { habitudes, historique, journal, jours, mesures, modeles, profil, repas } from './magasin';
 import { besoins, duJour, totaux } from './nutrition';
 import { courbeEnergie, courbeStress } from './stress';
 import { PROFIL_PAR_DEFAUT, cleJour, decaler, minuteDuJour, moyenne } from './suivi';
-import { seriesSeance } from './selection';
+import { estSport, seriesSeance } from './selection';
 
 /**
  * Ce que les écrans affichent, calculé une seule fois. Jour, Séance, Manger,
@@ -39,6 +39,10 @@ export const serieDeForme = computed(() => {
 });
 export const niveauHabituel = computed(() => formeHabituelle(serieDeForme.value.slice(0, -1)));
 
+/** Le retard de la semaine, et l'heure du coucher qui en tient compte : la même sur tous les écrans. */
+export const maDette = computed(() => dette(jours.value, profilActif.value.besoinSommeil, aujourdhui.value));
+export const monCoucher = computed(() => heureDuCoucher(profilActif.value, maDette.value.minutes));
+
 // --- Séance --------------------------------------------------------------------------
 
 export const choixDuCoach = computed(() => choisirModele(modeles.value, historique.value, maintenant.value));
@@ -56,7 +60,8 @@ export const proposition = (version: Version, modele = modeleRegarde.value) => {
 /** Forme basse, marge comprise : la version légère est présélectionnée. */
 export const versionConseillee = computed<Version>(() => (laForme.value && laForme.value.score + laForme.value.marge < 50 ? 'legere' : 'prevue'));
 
-export const seancesDuJour = computed(() => historique.value.filter((s) => cleJour(s.date) === aujourdhui.value));
+export const seancesDuJour = computed(() => historique.value.filter((s) => cleJour(s.date) === aujourdhui.value && !estSport(s)));
+export const sportsDuJour = computed(() => historique.value.filter((s) => cleJour(s.date) === aujourdhui.value && estSport(s)));
 
 /** La séance qu'on vient d'enregistrer : son bilan mène à Jour, pas à « refaire ». */
 export const vientDeFinir = signal<string | null>(null);

@@ -1,86 +1,35 @@
-import { formatNombre } from '../data/metriques';
-import { fiche, nomGroupe, type Modele } from '../data/modele';
+import { dureePrevue } from '../data/coach';
+import { historique } from '../data/magasin';
+import { pluriel } from '../data/metriques';
+import type { Modele } from '../data/modele';
 import { ilYA } from '../data/selection';
 import { Icone } from './Icone';
-import { Illustration } from './Illustration';
+import './blocs.css';
 import './carte-seance.css';
 
-/** Les groupes musculaires travaillés, du plus au moins représenté. */
-function groupesDe(m: Modele): string[] {
-  const compte = new Map<string, number>();
-  for (const l of m.lignes) {
-    const g = fiche(l.slug).groupe;
-    compte.set(g, (compte.get(g) ?? 0) + l.series);
-  }
-  // Deux groupes, pas trois : à 375 pt la troisième étiquette sort de la
-  // rangée et se fait couper au milieu d'un mot. Les deux qui portent le plus
-  // de séries disent déjà ce qu'est la séance.
-  return [...compte.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 2)
-    .map(([g]) => nomGroupe(g));
-}
-
-const dureeEstimee = (m: Modele) =>
-  Math.round(m.lignes.reduce((t, l) => t + l.series * (l.reposSec + 40), 0) / 60 / 5) * 5;
-
-interface Commun {
+interface Props {
   modele: Modele;
-  dernierTonnage?: number;
   derniereDate?: number;
   onOuvrir: () => void;
+  onFavorite: () => void;
 }
 
-interface LigneProps extends Commun {
-  nombreFois?: number;
-  onFavorite?: () => void;
-}
-
-/** La ligne de la liste « Séances » : dense, 76 px, tout le nécessaire. */
-export function LigneModele({
-  modele,
-  dernierTonnage,
-  derniereDate,
-  nombreFois,
-  onOuvrir,
-  onFavorite,
-}: LigneProps) {
-  const groupes = groupesDe(modele);
-
+/** Une séance dans la liste : son nom, sa taille, la dernière fois. L'étoile a sa propre cible. */
+export function LigneModele({ modele, derniereDate, onOuvrir, onFavorite }: Props) {
+  const n = modele.lignes.length;
   return (
     <li class="ligne-modele">
-      <button type="button" class="ligne-modele__zone pressable" onClick={onOuvrir}>
-        <Illustration slug={modele.lignes[0].slug} nom={fiche(modele.lignes[0].slug).nomFr} taille={42} />
-
-        <span class="ligne-modele__nommage">
-          <span class="ligne-modele__nom">{modele.nom}</span>
-          <span class="ligne-modele__meta">
-            {modele.lignes.length} exos · ~{dureeEstimee(modele)} min · {groupes.join(', ')}
+      <button type="button" class="ligne" onClick={onOuvrir}>
+        <span class="ligne__texte">
+          <span class="ligne__nom">{modele.nom}</span>
+          <span class="ligne__detail">
+            {n} {pluriel(n, 'exercice')}, {dureePrevue(modele, historique.value)} min. {derniereDate ? `Faite ${ilYA(derniereDate)}` : 'Jamais faite'}
           </span>
-          <span class="ligne-modele__chiffres donnee">
-            {dernierTonnage ? `${formatNombre(dernierTonnage)} kg` : 'jamais faite'}
-            {derniereDate && ` · ${ilYA(derniereDate)}`}
-            {nombreFois ? ` · ${nombreFois} fois` : ''}
-          </span>
-        </span>
-
-        <span class="ligne-modele__chevron">
-          <Icone nom="chevron-droit" taille={18} />
         </span>
       </button>
-
-      {onFavorite && (
-        <button
-          type="button"
-          class="ligne-modele__etoile"
-          data-active={modele.favorite}
-          onClick={onFavorite}
-          aria-label={modele.favorite ? 'Retirer des favorites' : 'Mettre en favorite'}
-          aria-pressed={modele.favorite}
-        >
-          <Icone nom="etoile" taille={18} pleine={modele.favorite} />
-        </button>
-      )}
+      <button type="button" class="ligne-modele__etoile" data-active={modele.favorite} onClick={onFavorite} aria-label={`${modele.favorite ? 'Retirer' : 'Mettre'} ${modele.nom} ${modele.favorite ? 'des favorites' : 'en favorite'}`} aria-pressed={modele.favorite}>
+        <Icone nom="etoile" taille={18} pleine={modele.favorite} />
+      </button>
     </li>
   );
 }

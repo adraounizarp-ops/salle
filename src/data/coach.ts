@@ -1,8 +1,8 @@
 import { recuperation, type Forme } from './forme';
-import { effort, formatCharge, pasEffort, seriesDures, unRmEpley, type Serie } from './metriques';
+import { effort, formatCharge, formatNombre, pasEffort, seriesDures, type Serie } from './metriques';
 import { fiche, nomGroupe, type LigneModele, type Modele, type SeanceFaite } from './modele';
-import { dansLaFenetre, derniereDe, tonnageSeance, volumeParGroupe } from './selection';
-import { JOUR, borner, joursEntre, ecartType, moyenne, type EntreeJournal, type Jour } from './suivi';
+import { dansLaFenetre, derniereDe, estSport, tonnageSeance, volumeParGroupe } from './selection';
+import { JOUR, borner, heures, joursEntre, ecartType, moyenne, type EntreeJournal, type Jour } from './suivi';
 
 /**
  * Le coach : des règles fixes, appliquées à ton historique. Pas de hasard, pas
@@ -33,12 +33,12 @@ export interface Proposition {
 
 // --- Progression ------------------------------------------------------------------
 
-/** Le plus petit cran utile selon le matériel. */
-export function cran(slug: string): number {
+/** Le plus petit cran utile selon le matériel, et selon la charge : 2 kg de plus sur 8, c'est un quart. */
+export function cran(slug: string, charge = Infinity): number {
   const f = fiche(slug);
   if (f.type !== 'charge_reps') return 0;
-  if (f.materiel === 'Barre') return f.groupe === 'jambes' ? 5 : 2.5;
-  if (f.materiel === 'Haltères' || f.materiel === 'Kettlebell') return 2;
+  if (f.materiel === 'Barre') return f.groupe === 'jambes' && charge >= 60 ? 5 : 2.5;
+  if (f.materiel === 'Haltères' || f.materiel === 'Kettlebell') return charge < 10 ? 1 : 2;
   return 2.5;
 }
 
@@ -49,14 +49,17 @@ export interface Passage { date: number; series: Serie[] }
  * Une séance légère est baissée exprès : la compter ferait passer un jour de
  * récupération pour une perte de niveau.
  */
-export const passages = (historique: readonly SeanceFaite[], slug: string): Passage[] =>
+export const passages = (historique: readonly SeanceFaite[], slug: string, legeres = false): Passage[] =>
   historique
-    .filter((s) => s.version !== 'legere')
+    .filter((s) => legeres || s.version !== 'legere')
     .flatMap((s) => s.exercices.filter((e) => e.slug === slug).map((e) => ({ date: s.date, series: e.series.filter((x) => x.faite && !x.echauffement) })))
     .filter((p) => p.series.length > 0)
     .sort((a, b) => a.date - b.date);
 
-const meilleur = (p: Passage) => Math.max(0, ...p.series.map((s) => unRmEpley(s.charge, Math.min(12, s.reps)) ?? 0));
+/** Epley, sans la coupure à 12 : ici on compare un exercice à lui-même, et passer de 12 à 15 est un progrès. */
+const unRmDe = (charge: number, reps: number) => charge * (1 + Math.min(reps, 20) / 30);
+const repsA = (unRm: number, charge: number) => Math.floor(30 * (unRm / charge - 1) + 1e-6);
+const meilleur = (p: Passage) => Math.max(0, ...p.series.map((s) => unRmDe(s.charge, s.reps)));
 
 /** Trois passages de suite sans dépasser le meilleur d'avant : ça bloque. */
 export function bloque(historique: readonly SeanceFaite[], slug: string): boolean {
@@ -73,7 +76,7 @@ export function sansProgres(historique: readonly SeanceFaite[], slug: string): n
 
 /** La charge pour repartir : 10 % de moins, et toujours au moins un cran. Null quand il n'y a pas de cran en dessous. */
 export function repli(slug: string, charge: number): number | null {
-  const pas = cran(slug);
+  const pas = cran(slug, charge - 0.01);
   const moins = Math.min(charge - pas, Math.round((charge * 0.9) / pas) * pas);
   return moins >= pas ? moins : null;
 }
@@ -102,6 +105,12 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   const tous = passages(historique, l.slug);
   const p = tous[tous.length - 1];
   const f = fiche(l.slug);
+  // Fait seulement en version légère : ce n'est pas une référence de progrès, mais la charge est connue.
+  const legere = p ? undefined : passages(historique, l.slug, true).at(-1);
+  if (legere) {
+    const c = Math.max(...legere.series.map((s) => s.charge));
+    return { ...l, charge: c, avant: c, vise: l.reps[0], sens: 'tient', raison: c > 0 ? `${formatCharge(c)} kg en version légère : repars de là.` : 'Fait en version légère : repars de là.' };
+  }
   if (!p) return { ...l, avant: null, vise: l.reps[1], sens: 'neuf', raison: l.charge > 0 ? 'Première fois : charge à ajuster.' : 'Première fois : charge à trouver.' };
 
   const charge = Math.max(...p.series.map((s) => s.charge));
@@ -109,9 +118,9 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   const reps = Math.min(...lourdes.map((s) => s.reps));
   const [bas, haut] = l.reps;
   const dur = p.series.some((s) => (s.rpe ?? 0) >= 10);
-  const pas = cran(l.slug);
+  const pas = cran(l.slug, charge);
   // La cible ne passe jamais sous ce qui a déjà été fait en tout : 12, 12 et 10 donnent 12, pas 11.
-  const cible = borner(Math.max(reps + 1, Math.ceil(moyenne(lourdes.map((s) => s.reps)))), bas, haut);
+  const cible = Math.min(haut, Math.max(reps + 1, Math.ceil(moyenne(lourdes.map((s) => s.reps)))));
   const base = { ...l, avant: charge, vise: cible };
   const assez = lourdes.length >= Math.min(l.series, 3);
 
@@ -121,21 +130,26 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
   }
   if (reps >= haut && assez && !dur) {
     // Epley dans l'autre sens : plus lourd, on perd une ou deux répétitions, et c'est normal.
-    const unRm = charge * (1 + Math.min(reps, 12) / 30);
-    const vise = borner(Math.floor(30 * (unRm / (charge + pas) - 1)), bas, haut);
+    const attendu = repsA(unRmDe(charge, reps), charge + pas);
+    // Un cran trop gros pour la charge : on gagne d'abord des répétitions, cinq au plus.
+    if (attendu < Math.ceil(bas * 0.75) && reps < haut + 5) {
+      return { ...base, charge, reps: [bas, reps + 1], vise: reps + 1, sens: 'tient', raison: `${formatCharge(pas)} kg de plus, c'est ${Math.round((pas / charge) * 100)} % : passe d'abord à ${reps + 1} répétitions.` };
+    }
+    const vise = borner(attendu, 1, haut);
     return { ...base, charge: charge + pas, vise, sens: 'monte', raison: `${lourdes.length} × ${reps} à ${formatCharge(charge)} kg : tu montes de ${formatCharge(pas)} kg.` };
   }
   const allege = allegement(historique, l.slug);
   if (allege !== null) return { ...base, charge: allege, vise: haut, sens: 'baisse', raison: `${sansProgres(historique, l.slug)} séances sans progrès : une fois plus léger, puis tu remontes.` };
   const avant = tous[tous.length - 2];
   const repsAvant = avant ? Math.min(...avant.series.filter((s) => s.charge === Math.max(...avant.series.map((x) => x.charge))).map((s) => s.reps)) : Infinity;
-  if (reps < bas && repsAvant < bas) {
+  // Sous la fourchette deux fois, et sans progresser entre les deux.
+  if (reps < bas && repsAvant < bas && meilleur(p) <= meilleur(avant)) {
     const moins = repli(l.slug, charge);
     if (moins !== null) return { ...base, charge: moins, sens: 'baisse', raison: `${reps} à ${formatCharge(charge)} kg : ${formatCharge(moins)} kg te gardent entre ${bas} et ${haut}.` };
   }
-  if (reps >= haut && dur) return { ...base, charge, sens: 'tient', raison: `${reps} répétitions, mais à la limite : même charge, plus propre.` };
+  if (reps >= haut && dur) return { ...base, charge, sens: 'tient', raison: `${reps} répétitions, mais à fond : refais-les avec une en réserve, puis tu montes.` };
   if (reps >= haut) return { ...base, charge, sens: 'tient', raison: `Réussi sur ${lourdes.length} série${lourdes.length > 1 ? 's' : ''} seulement : confirme sur ${l.series}.` };
-  return { ...base, charge, sens: 'tient', raison: `${reps} au plus bas ; à ${haut}, tu montes.` };
+  return { ...base, charge, sens: 'tient', raison: `À ${haut} partout, tu montes.` };
 }
 
 // --- Choix de la séance -------------------------------------------------------------
@@ -143,6 +157,9 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
 /** Installation, séries et repos. Quarante secondes d'effort par série. */
 export const dureeEstimee = (lignes: readonly LigneModele[]): number =>
   Math.round(lignes.reduce((t, l) => t + 90 + l.series * 40 + (l.series - 1) * l.reposSec + 30, 0) / 60);
+
+/** La durée annoncée d'une séance : la même sur tous les écrans. */
+export const dureePrevue = (modele: Modele, historique: readonly SeanceFaite[]) => dureeAttendue(modele, modele.lignes, historique);
 
 /** La durée de tes trois dernières fois vaut mieux qu'une estimation. Une version plus courte la réduit d'autant. */
 function dureeAttendue(modele: Modele, lignes: readonly LigneModele[], historique: readonly SeanceFaite[]): number {
@@ -161,6 +178,9 @@ const groupesDe = (m: Modele) => {
   return g;
 };
 
+/** Une séance jamais faite attend comme si elle datait de quatre jours : elle ne passe pas devant une vraie, faite il y a six. */
+const NEUVE = 4;
+
 /** Le modèle dont les muscles sont les plus reposés, à égalité celui qui attend depuis le plus longtemps. */
 export function choisirModele(modeles: readonly Modele[], historique: readonly SeanceFaite[], maintenant: number): { modele: Modele; repos: number; jours: number | null } | null {
   const candidats = modeles.filter((m) => m.lignes.length > 0);
@@ -172,7 +192,7 @@ export function choisirModele(modeles: readonly Modele[], historique: readonly S
     const repos = total ? g.reduce((t, [k, n]) => t + recup.get(k)!.part * n, 0) / total : 1;
     const d = derniereDe(historique, modele.id);
     const jours = d ? joursEntre(d.date, maintenant) : null;
-    return { modele, repos, jours, note: repos * 10 + Math.min(jours ?? 10, 10) + (modele.favorite ? 1 : 0) };
+    return { modele, repos, jours, note: repos * 10 + Math.min(jours ?? NEUVE, 10) + (modele.favorite ? 0.5 : 0) };
   });
   return notes.reduce((a, b) => (b.note > a.note ? b : a));
 }
@@ -190,7 +210,7 @@ export function proposer(
   if (version === 'legere') {
     lignes = lignes.map((l) => {
       if (l.avant === null || fiche(l.slug).type !== 'charge_reps') return { ...l, series: Math.max(2, l.series - 1) };
-      return { ...l, series: Math.max(2, l.series - 1), charge: repli(l.slug, l.avant) ?? l.avant, sens: 'baisse' as const, raison: `Au lieu de ${l.series} × ${l.vise} à ${formatCharge(l.charge)} kg.` };
+      return { ...l, series: Math.max(2, l.series - 1), charge: l.sens === 'baisse' ? l.charge : repli(l.slug, l.avant) ?? l.avant, sens: 'baisse' as const, raison: `Au lieu de ${l.series} × ${l.vise} à ${formatCharge(l.charge)} kg.` };
     });
   }
 
@@ -200,11 +220,12 @@ export function proposer(
   const depuis = derniere ? joursEntre(derniere.date, maintenant) : null;
   const montees = lignes.filter((l) => l.sens === 'monte').length;
   const morceaux: string[] = [];
-  if (depuis === null) morceaux.push('Tu ne l’as encore jamais faite : garde 2 répétitions en réserve à chaque série, la bonne charge se règle toute seule ensuite.');
+  if (fatigue) morceaux.push(`Ta forme est à ${forme.score}, donc basse même en comptant sa marge${version === 'legere' ? ' : on allège.' : '. La version légère serait plus sage.'}`);
+  if ((fatigue && forme.score + forme.marge < 35) || (repos !== undefined && repos < 0.5 && depuis !== 0)) morceaux.push('Te reposer aujourd’hui est aussi un bon choix.');
+  if (depuis === null) morceaux.push('Première fois : garde 2 répétitions en réserve à chaque série, la bonne charge se règle toute seule ensuite.');
   else morceaux.push(depuis === 0 ? 'Déjà faite aujourd’hui.' : `Faite ${depuis === 1 ? 'hier' : `il y a ${depuis} jours`}${repos !== undefined ? (repos >= 0.95 ? ', muscles reposés' : `, muscles reposés à ${Math.round(repos * 20) * 5} %`) : ''}.`);
   if (version === 'legere') morceaux.push(lignes.some((l) => l.avant !== null) ? 'Une série de moins par exercice, et moins lourd : environ 10 %, au cran près. Tu récupères sans t’arrêter.' : 'Une série de moins par exercice.');
   else if (montees) morceaux.push(`${montees} exercice${montees > 1 ? 's' : ''} à alourdir.`);
-  if (fatigue && version === 'prevue') morceaux.push('Ta forme est basse : la version légère serait plus sage.');
 
   return {
     modele, version, lignes, minutes: dureeAttendue(modele, lignes, historique), tonnage: Math.round(tonnagePrevu(lignes)),
@@ -216,14 +237,35 @@ export function proposer(
 
 export interface Constat { sens: 'haut' | 'bas' | 'note'; titre: string; detail: string }
 
-/** Repère courant, pas un seuil : plus de séries aide encore au-delà, de moins en moins. */
-export const SERIES_VISEES = 10;
+/**
+ * Repère courant, pas un seuil : plus de séries aide encore au-delà, de moins en
+ * moins. À une ou deux séances par semaine, dix ne tiennent pas. Les bras et les
+ * épaules n'y sont pas : chaque tirage et chaque développé les travaille déjà.
+ */
+export const seriesVisees = (joursParSemaine: number) => (joursParSemaine <= 2 ? 6 : 10);
+export const GROUPES_COMPTES = ['pectoraux', 'dos', 'jambes'];
 
-export function bilan(historique: readonly SeanceFaite[], modeles: readonly Modele[], joursVises: number, maintenant: number): { titre: string; constats: Constat[] } {
-  const semaine = dansLaFenetre(historique, 7);
+/** Ce que le bilan sait en dehors des séances. */
+export interface Contexte {
+  /** Écart moyen avec le besoin, en kcal par jour. */
+  repas?: { ecart: number; besoin: number; jours: number };
+  sommeil?: { manque: number; nuits: number; coucher: string };
+}
+
+const compter = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
+
+export function bilan(historique: readonly SeanceFaite[], modeles: readonly Modele[], joursVises: number, maintenant: number, contexte: Contexte = {}): { titre: string; constats: Constat[] } {
+  const semaine = dansLaFenetre(historique, 7).filter((s) => !estSport(s));
   const constats: Constat[] = [];
+  const { repas, sommeil } = contexte;
+  const vie: Constat[] = [];
+  if (sommeil && sommeil.manque >= 60) vie.push({ sens: 'bas', titre: `${heures(sommeil.manque)} de sommeil en retard`, detail: `Sur tes ${sommeil.nuits} dernières nuits. Ce soir, au lit à ${sommeil.coucher}.` });
+  if (repas && Math.abs(repas.ecart) >= repas.besoin * 0.1) {
+    const kcal = `${formatNombre(Math.abs(repas.ecart))} kcal`;
+    vie.push({ sens: repas.ecart < 0 ? 'bas' : 'note', titre: repas.ecart < 0 ? `Il manque ${kcal} par jour` : `${kcal} de trop par jour`, detail: `En moyenne, sur ${compter(repas.jours, 'jour noté', 'jours notés')}` });
+  }
   if (!historique.length) {
-    return { titre: 'Pas encore de séance à analyser', constats: [{ sens: 'note', titre: 'Fais une première séance', detail: 'Ensuite, tu verras ici ce qui monte et ce qui bloque.' }] };
+    return { titre: 'Pas encore de séance à analyser', constats: [{ sens: 'note', titre: 'Fais une première séance', detail: 'Ensuite, tu verras ici ce qui monte et ce qui bloque.' }, ...vie] };
   }
 
   const slugs = [...new Set(historique.filter((s) => maintenant - s.date < 45 * JOUR).flatMap((s) => s.exercices.map((e) => e.slug)))];
@@ -240,28 +282,34 @@ export function bilan(historique: readonly SeanceFaite[], modeles: readonly Mode
   if (montees[0]) constats.push({ sens: 'haut', titre: fiche(montees[0].slug).nomFr, detail: `De ${formatCharge(montees[0].de)} à ${formatCharge(montees[0].a)} kg en ${montees[0].jours} jours` });
 
   const actifs = new Set(modeles.flatMap((m) => m.lignes.map((l) => l.slug)));
-  const coince = slugs.filter((s) => actifs.has(s) && bloque(historique, s)).sort((a, b) => sansProgres(historique, b) - sansProgres(historique, a))[0];
+  const coinces = slugs.filter((s) => actifs.has(s) && bloque(historique, s)).sort((a, b) => sansProgres(historique, b) - sansProgres(historique, a));
+  const coince = coinces[0];
   if (coince) {
     const p = passages(historique, coince);
     const charge = Math.max(...p[p.length - 1].series.map((s) => s.charge));
-    constats.push({ sens: 'bas', titre: fiche(coince).nomFr, detail: `${sansProgres(historique, coince)} séances sans progrès, à ${formatCharge(charge)} kg` });
-    constats.push({ sens: 'note', titre: 'Pour débloquer', detail: debloquer(historique, coince, charge) });
+    constats.push({
+      sens: 'note', titre: coinces.length > 1 ? `${coinces.length} exercices n’avancent plus` : `${fiche(coince).nomFr} n’avance plus`,
+      detail: `${coinces.length > 1 ? `${fiche(coince).nomFr} d’abord : ` : ''}${sansProgres(historique, coince)} séances à ${formatCharge(charge)} kg. ${debloquer(historique, coince, charge)}.`,
+    });
   }
 
+  constats.push(...vie);
+
+  const cible = seriesVisees(joursVises);
   const volume = new Map(volumeParGroupe(historique, 7).map((v) => [v.groupe, v.series]));
   const vises = new Set(modeles.flatMap((m) => m.lignes.map((l) => fiche(l.slug).groupe)));
-  const faible = ['pectoraux', 'dos', 'jambes', 'epaules', 'bras'].filter((g) => vises.has(g)).map((g) => ({ g, n: volume.get(g) ?? 0 })).sort((a, b) => a.n - b.n)[0];
-  if (semaine.length >= joursVises && faible && faible.n < SERIES_VISEES) {
-    constats.push({ sens: 'bas', titre: `${nomGroupe(faible.g)} : ${faible.n} série${faible.n > 1 ? 's' : ''}`, detail: `Vise plutôt ${SERIES_VISEES} séries par semaine` });
+  const faible = GROUPES_COMPTES.filter((g) => vises.has(g)).map((g) => ({ g, n: volume.get(g) ?? 0 })).sort((a, b) => a.n - b.n)[0];
+  if (semaine.length >= joursVises && faible && faible.n < cible) {
+    constats.push({ sens: 'note', titre: `${nomGroupe(faible.g)} : ${faible.n} série${faible.n > 1 ? 's' : ''}`, detail: `En 7 jours. Vise plutôt ${cible}` });
   }
 
   const reste = Math.max(0, joursVises - semaine.length);
   if (reste) constats.push({ sens: 'note', titre: `${semaine.length} séance${semaine.length > 1 ? 's' : ''} sur ${joursVises} en 7 jours`, detail: reste === 1 ? 'Encore une pour tenir ton rythme' : `Encore ${reste} pour tenir ton rythme` });
 
   const titre = semaine.length === 0 ? 'Aucune séance cette semaine'
-    : coince ? (montees.length ? 'Ça monte, avec un point à débloquer' : 'Un exercice à débloquer')
+    : coince ? (montees.length ? `${compter(montees.length, 'exercice monte', 'exercices montent')}, ${compter(coinces.length, 'stagne', 'stagnent')}` : `${compter(coinces.length, 'exercice stagne', 'exercices stagnent')}`)
     : montees.length ? 'Tes charges montent' : `${semaine.length} séance${semaine.length > 1 ? 's' : ''} cette semaine`;
-  return { titre, constats: constats.slice(0, 4) };
+  return { titre, constats: constats.slice(0, 5) };
 }
 
 // --- Habitudes et sommeil ----------------------------------------------------------------

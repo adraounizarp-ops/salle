@@ -5,6 +5,7 @@ import {
   nomJourCourt,
   nomMois,
   nomMoisCourt,
+  estSport,
   seriesSeance,
   tonnageSeance,
 } from '../data/selection';
@@ -35,14 +36,17 @@ function parMois(historique: readonly SeanceFaite[]) {
   return [...groupes.values()];
 }
 
-/** L'écart avec l'exécution précédente du même modèle. */
+/** L'écart avec l'exécution précédente du même modèle, en proportion. Sous 5 %, c'est du bruit : on se tait. */
+const BRUIT = 0.05;
+
 function ecartAvecPrecedente(historique: readonly SeanceFaite[], s: SeanceFaite): number | null {
   if (s.version || s.modeleId === null) return null;
   const memes = historique
     .filter((x) => !x.version && x.modeleId === s.modeleId && x.date < s.date)
     .sort((a, b) => b.date - a.date);
   if (memes.length === 0) return null;
-  return tonnageSeance(s) - tonnageSeance(memes[0]);
+  const avant = tonnageSeance(memes[0]);
+  return avant > 0 ? tonnageSeance(s) / avant - 1 : null;
 }
 
 export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props) {
@@ -71,13 +75,11 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
   // Le mois courant est au bout à droite : c'est lui qu'on vient regarder, pas
   // celui d'il y a trois mois. D'où `aLaFin` sur la bande.
 
-  const total = historique.reduce((t, s) => t + tonnageSeance(s), 0);
-
   return (
     <Ecran
       onRetour={onRetour}
       titre="Historique"
-      sous={`${historique.length} séances · ${formatNombre(total)} kg au total`}
+      sous={`${historique.length} ${pluriel(historique.length, 'séance')}`}
     >
       <Section plein>
         <BandeH class="bandeau-mois" aLaFin>
@@ -92,49 +94,39 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
       </Section>
 
       {groupes.map((g) => {
-        const tonnageMois = g.seances.reduce((t, s) => t + tonnageSeance(s), 0);
         return (
           <Section
             key={`${g.annee}-${g.mois}`}
-            titre={nomMois(g.mois)}
+            titre={`${nomMois(g.mois)[0].toUpperCase()}${nomMois(g.mois).slice(1)}${g.annee === new Date().getFullYear() ? '' : ` ${g.annee}`}`}
             suffixe={
               <span class="section__compte donnee">
-                {g.seances.length} · {formatNombre(tonnageMois)} kg
+                {g.seances.length} {pluriel(g.seances.length, 'séance')}
               </span>
             }
           >
-            <ul class="hist-liste">
+            <ul class="bloc bloc--lignes">
               {g.seances.map((s) => {
                 const d = new Date(s.date);
                 const ecart = ecartAvecPrecedente(historique, s);
                 return (
                   <li key={s.id}>
-                    <button type="button" class="hist-ligne pressable" onClick={() => onOuvrir(s)}>
+                    <button type="button" class="ligne" onClick={() => onOuvrir(s)}>
                       <span class="hist-ligne__date">
                         <span class="hist-ligne__jour donnee">{d.getDate()}</span>
                         <span class="hist-ligne__sem">{nomJourCourt(d)}</span>
                       </span>
 
-                      <span class="hist-ligne__nommage">
-                        <span class="hist-ligne__nom">{s.nom}</span>
-                        <span class="hist-ligne__meta">
-                          {Math.round(s.dureeSec / 60)} min · {seriesSeance(s)}{' '}
-                          {pluriel(seriesSeance(s), 'série')}
+                      <span class="ligne__texte">
+                        <span class="ligne__nom">{s.nom}</span>
+                        <span class="ligne__detail">
+                          {estSport(s) ? 'Sport' : `${seriesSeance(s)} ${pluriel(seriesSeance(s), 'série')}, ${Math.round(s.dureeSec / 60)} min${s.version ? `, ${s.version === 'legere' ? 'légère' : 'courte'}` : ''}`}
                         </span>
                       </span>
 
-                      <span class="hist-ligne__chiffres">
-                        <span class="hist-ligne__tonnage donnee">{formatNombre(tonnageSeance(s))} kg</span>
-                        {ecart !== null && ecart !== 0 && (
-                          <span class="hist-ligne__ecart donnee" data-sens={ecart > 0 ? 'haut' : 'bas'}>
-                            <span
-                              class="hist-ligne__fleche"
-                              style={ecart > 0 ? undefined : { transform: 'rotate(180deg)' }}
-                            >
-                              <Icone nom="fleche-haut" taille={11} />
-                            </span>
-                            {formatNombre(Math.abs(ecart))}
-                          </span>
+                      <span class="ligne__valeur">
+                        {estSport(s) ? `${Math.round(s.dureeSec / 60)} min` : `${formatNombre(tonnageSeance(s))} kg`}
+                        {ecart !== null && Math.abs(ecart) >= BRUIT && (
+                          <span class={ecart > 0 ? 'hist-ecart haut' : 'hist-ecart gris'}>{ecart > 0 ? '+' : '−'} {Math.round(Math.abs(ecart) * 100)} %</span>
                         )}
                       </span>
                     </button>

@@ -5,7 +5,7 @@ import { aujourdhui, maintenant } from '../data/etat';
 import { repas } from '../data/magasin';
 import { MOMENTS, ajouter, momentDe, tableAliments } from '../data/manger';
 import { formatNombre } from '../data/metriques';
-import { chercher, codeValide, doser, lireProduit, portionCiqual, type Aliment } from '../data/nutrition';
+import { chercher, codeValide, doser, lireProduit, pieces, portionCiqual, ressemble, type Aliment } from '../data/nutrition';
 import type { Portion } from '../data/suivi';
 import { annoncer } from '../ui/Annonce';
 import { Ecran } from '../ui/Ecran';
@@ -34,10 +34,13 @@ export function AjouterAliment({ jour }: { jour: string }) {
   const recents = useMemo(() => {
     const vus = new Map<string, Portion>();
     for (const r of [...repas.value].reverse()) for (const p of r.portions) if (p.source !== 'main' && !vus.has(p.nom)) vus.set(p.nom, p);
-    return [...vus.values()].slice(0, 12);
+    return [...vus.values()];
   }, [repas.value]);
   const enCours = repas.value.find((r) => r.jour === jour && r.nom === moment);
   const cherche = texte.trim().length >= 2;
+  // Ce que tu as déjà mangé passe devant la table, avec ta quantité.
+  const connus = cherche ? recents.filter((p) => ressemble(p.nom, texte)).slice(0, 4) : recents.slice(0, 12);
+  const nomsConnus = new Set(connus.map((p) => p.nom));
 
   return (
     <Ecran
@@ -52,16 +55,7 @@ export function AjouterAliment({ jour }: { jour: string }) {
       {panne && <p class="erreur" role="alert">La liste des aliments ne s'est pas chargée. <button type="button" class="lien" onClick={charger}>Réessayer</button></p>}
 
       <ul class="bloc bloc--lignes">
-        {cherche
-          ? trouves.map((a) => (
-              <li key={a[0]}>
-                <button type="button" class="ligne" onClick={() => setChoix(portionCiqual(a, 100))}>
-                  <span class="ligne__texte"><span class="ligne__nom">{a[1]}</span></span>
-                  <span class="ligne__valeur">{Math.round(a[2])}<span class="gris">kcal / 100 g</span></span>
-                </button>
-              </li>
-            ))
-          : recents.map((p) => (
+        {connus.map((p) => (
               <li key={p.nom}>
                 <button type="button" class="ligne" onClick={() => setChoix(p)}>
                   <span class="ligne__texte"><span class="ligne__nom">{p.nom}</span><span class="ligne__detail">La dernière fois, {p.grammes} g</span></span>
@@ -69,7 +63,15 @@ export function AjouterAliment({ jour }: { jour: string }) {
                 </button>
               </li>
             ))}
-        {cherche && table && trouves.length === 0 && <li><p class="ligne texte">Rien pour « {texte.trim()} ». Essaie un mot plus simple, ou saisis-le à la main.</p></li>}
+        {cherche && trouves.filter((a) => !nomsConnus.has(a[1])).map((a) => (
+              <li key={a[0]}>
+                <button type="button" class="ligne" onClick={() => setChoix(portionCiqual(a, 100))}>
+                  <span class="ligne__texte"><span class="ligne__nom">{a[1]}</span></span>
+                  <span class="ligne__valeur">{Math.round(a[2])}<span class="gris">kcal / 100 g</span></span>
+                </button>
+              </li>
+            ))}
+        {cherche && table && trouves.length + connus.length === 0 && <li><p class="ligne texte">Rien pour « {texte.trim()} ». Essaie un mot plus simple, ou saisis-le à la main.</p></li>}
         {cherche && !table && !panne && <li><p class="ligne texte">Chargement des aliments…</p></li>}
         <li><button type="button" class="ligne" onClick={() => remplacer(`/manger/scanner/${jour}`)}><Icone nom="code-barres" taille={20} /><span class="ligne__texte"><span class="ligne__nom">Scanner un code-barres</span></span></button></li>
         <li><button type="button" class="ligne" onClick={() => setChoix({ nom: texte.trim(), grammes: 0, kcal: 0, source: 'main' })}><Icone nom="crayon" taille={20} /><span class="ligne__texte"><span class="ligne__nom">Saisir les calories à la main</span></span></button></li>
@@ -94,7 +96,11 @@ function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { p
     ? nom.trim() && k > 0 && k <= 5000 && (prot.trim() === '' || (pr >= 0 && pr <= 400)) ? { nom: nom.trim(), grammes: 0, kcal: Math.round(k), ...(prot.trim() ? { p: pr } : {}), source: 'main' } : null
     : n > 0 && n <= 5000 ? doser(portion, n) : null;
   const touche = main ? kcal !== '' || prot !== '' : true;
-  const doses = [...new Set([par, 50, 100, 150, 200, 250].filter((x): x is number => Boolean(x)))];
+  const alaPiece = main ? [] : pieces(portion.nom);
+  const doses: { g: number; nom: string }[] = [
+    ...alaPiece.map((x) => ({ g: x.g, nom: `${x.nom}, ${x.g} g` })), ...(par ? [{ g: par, nom: `1 portion, ${par} g` }] : []),
+    ...(alaPiece.length ? [] : [50, 100, 150, 200, 250]).filter((x) => x !== par).map((x) => ({ g: x, nom: `${x} g` })),
+  ];
 
   return (
     <Feuille
@@ -115,7 +121,7 @@ function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { p
           <>
             <label class="champ"><span class="champ__nom">Quantité, en grammes</span><input class="champ__saisie donnee" inputMode="decimal" value={g} onFocus={(e) => (e.target as HTMLInputElement).select()} onInput={(e) => setG((e.target as HTMLInputElement).value)} /></label>
             <div class="doses">
-              {doses.map((d) => <button key={d} type="button" class="filtre" data-actif={n === d} aria-pressed={n === d} onClick={() => setG(String(d))}>{d === par ? `1 portion, ${d} g` : `${d} g`}</button>)}
+              {doses.map((d) => <button key={d.g} type="button" class="filtre" data-actif={n === d.g} aria-pressed={n === d.g} onClick={() => setG(String(d.g))}>{d.nom}</button>)}
             </div>
             {p && (
               <div class="apercu donnee">

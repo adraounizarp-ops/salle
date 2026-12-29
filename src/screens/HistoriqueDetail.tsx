@@ -20,6 +20,7 @@ import {
   seriesSeance,
   tonnageExerciceFait,
   tonnageSeance,
+  estSport,
 } from '../data/selection';
 import { BarreChargee } from '../ui/BarreChargee';
 import { Chiffre } from '../ui/Chiffre';
@@ -60,11 +61,12 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
   // Ce que cette séance change : la charge de la prochaine fois, exercice par exercice.
   // Une séance libre suit la fourchette de tes modèles, sinon le bilan et l'onglet Séance se contrediraient.
   const modele = modeles.find((m) => m.id === seance.modeleId) ?? { ...modeleDe(seance), lignes: modeles.flatMap((m) => m.lignes) };
-  const suite = seance.version === 'legere' ? [] : seance.exercices
+  const suite = seance.version === 'legere' || estSport(seance) ? [] : seance.exercices
     .filter((e) => passages(historique, e.slug).at(-1)?.date === seance.date)
     .map((e) => progresser(modele.lignes.find((l) => l.slug === e.slug) ?? modeleDe(seance).lignes.find((l) => l.slug === e.slug)!, historique));
 
   const fraiche = vientDeFinir.value === seance.id;
+  const sport = estSport(seance);
   const minutes = Math.max(1, Math.round(seance.dureeSec / 60));
   const series = seriesSeance(seance);
   // Moins de kilos parce que la charge a monté : ce n'est pas un recul, il faut le dire.
@@ -74,21 +76,21 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
   return (
     <Ecran
       titre={seance.nom}
-      sous={`${fraiche ? 'Enregistrée, ' : ''}${dateLongue(new Date(seance.date))}, ${minutes}\u00a0min, ${series} ${pluriel(series, 'série')}${seance.version ? `, version ${seance.version === 'legere' ? 'légère' : 'courte'}` : ''}`}
+      sous={`${fraiche ? 'Enregistrée, ' : ''}${dateLongue(new Date(seance.date))}, ${minutes}\u00a0min${sport ? '' : `, ${series} ${pluriel(series, 'série')}`}${seance.version ? `, version ${seance.version === 'legere' ? 'légère' : 'courte'}` : ''}`}
       onRetour={onRetour}
       pied={
         fraiche ? (
           <button type="button" class="bouton bouton--vert bouton--plein" onClick={() => { vientDeFinir.value = null; allerOnglet('/'); }}>
             Voir ma journée
           </button>
-        ) : (
+        ) : sport ? undefined : (
           <button type="button" class="bouton bouton--vert bouton--plein" onClick={onRefaire}>
             Refaire cette séance
           </button>
         )
       }
     >
-      <div class="carte carte--hero">
+      {tonnage > 0 && <div class="carte carte--hero">
         <Chiffre
           valeur={tonnage}
           ecart={reference ? tonnage - reference : undefined}
@@ -103,8 +105,7 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
           />
         </div>
         {alourdis > 0 && tonnage < reference && <p class="gris espace">Plus lourd sur {alourdis} {pluriel(alourdis, 'exercice')}, donc moins de répétitions : ce total plus bas est normal.</p>}
-      </div>
-
+      </div>}
 
       {seance.version === 'legere' && <p class="texte note">Séance légère : elle entretient, mais elle ne compte pas dans ta progression.</p>}
 
@@ -148,7 +149,7 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
                   <div class="detail-exo__nommage">
                     <p class="detail-exo__nom">{f.nomFr}</p>
                     <p class="detail-exo__meta">
-                      {seriesDures(e.series)} {pluriel(seriesDures(e.series), 'série')}
+                      {sport ? 'Compte dans la fatigue de tes jambes, pas dans tes séries' : `${seriesDures(e.series)} ${pluriel(seriesDures(e.series), 'série')}`}
                       {produitTonnage(f.type) ? `, ${formatNombre(t)} kg` : ''}
                     </p>
                   </div>

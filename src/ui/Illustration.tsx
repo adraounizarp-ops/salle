@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Icone } from './Icone';
 import './illustration.css';
 
 interface Props {
@@ -19,6 +20,8 @@ function charger(slug: string, n: number): Promise<string> {
   if (!p) {
     p = fetch(`${import.meta.env.BASE_URL}ex/${slug}/${n}.svg`)
       .then((r) => (r.ok ? r.text() : ''))
+      // Un sport n'a pas de dessin : certains serveurs répondent alors par la page d'accueil.
+      .then((t) => (t.trimStart().startsWith('<svg') || t.trimStart().startsWith('<?xml') ? t : ''))
       .catch(() => '');
     cache.set(cle, p);
   }
@@ -67,6 +70,7 @@ export function Illustration({ slug, nom, anime = false, taille = 56 }: Props) {
       aria-label={`Démonstration : ${nom}`}
     >
       {images.length === 0 && <span class="illu__attente" aria-hidden="true" />}
+      {images.length > 0 && !images[0] && <Icone nom="haltere" taille={Math.round(taille * 0.45)} />}
       {images.map((svg, i) => (
         <span
           key={i}

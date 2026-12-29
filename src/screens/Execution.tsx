@@ -3,7 +3,7 @@ import { useEcranAllume } from '../app/ecranAllume';
 import { reveillerLeSon } from '../app/son';
 import { cran } from '../data/coach';
 import { resumerChargement } from '../data/disques';
-import { decrireSerie, douteuse, enSecondes, formatCharge, formatDuree, formatNombre, nomRessenti, pasEffort, pluriel, produitTonnage, tonnageExercice, type Serie } from '../data/metriques';
+import { decrireSerie, douteuse, enSecondes, formatCharge, formatDuree, formatNombre, nomRessenti, pasEffort, pluriel, produitTonnage, seriesDures, tonnageExercice, type Serie } from '../data/metriques';
 import { ajouterExercice, enCours, reglages } from '../data/magasin';
 import { fiche, type SeanceEnCours } from '../data/modele';
 import { annoncer } from '../ui/Annonce';
@@ -82,6 +82,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   const iLibre = exo ? exo.series.findIndex((s) => !s.faite) : -1;
   const iSerie = reprise ?? iLibre;
   const active: Serie | undefined = exo?.series[iSerie];
+  /** Le numéro affiché : l'échauffement ne compte pas. */
+  const rang = exo ? exo.series.slice(0, iSerie + 1).filter((s) => !s.echauffement).length : 0;
   const enCharge = f ? produitTonnage(f.type) : false;
 
   const troncons = seance.exercices
@@ -90,6 +92,12 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   const tonnage = troncons.reduce((t, x) => t + x.tonnage, 0);
   const prevu = seance.exercices.reduce((t, e) => t + tonnageExercice(e.series, fiche(e.slug).type), 0);
   const faites = seance.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0);
+  // L'échauffement ne compte pas, ici non plus.
+  const total = seance.exercices.reduce((n, e) => n + e.series.filter((s) => !s.echauffement).length, 0);
+  const dures = seance.exercices.reduce((n, e) => n + seriesDures(e.series), 0);
+  // Des charges encore à trouver : le total prévu ne veut rien dire, on suit la part des séries faites.
+  const aTrouver = seance.exercices.some((e) => produitTonnage(fiche(e.slug).type) && !fiche(e.slug).leste && e.series.some((s) => !s.faite && !s.echauffement && s.charge === 0));
+  const echelle = aTrouver && dures ? (tonnage * total) / dures : Math.max(prevu, tonnage, seance.referenceSeance * 1.02);
   const enAttente = seance.exercices.reduce((n, e) => n + e.series.filter((s) => !s.faite).length, 0);
 
   const ecrireSeries = (series: Serie[], modif: Partial<SeanceEnCours> = {}) =>
@@ -107,8 +115,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   // Le cardio se lit en minutes, se garde en secondes.
   const facteur = f?.type === 'distance_duree' ? 60 : 1;
   const pasReps = f ? pasEffort(f.type) : 1;
-  const pas = pave === 'charge' && exo ? cran(exo.slug) || 2.5 : pasReps / facteur;
-  const pasCharge = exo ? cran(exo.slug) || 2.5 : 2.5;
+  const pas = pave === 'charge' && exo ? cran(exo.slug, active?.charge) || 2.5 : pasReps / facteur;
+  const pasCharge = exo ? cran(exo.slug, active?.charge) || 2.5 : 2.5;
   const bouger = (champ: Champ, delta: number) => {
     if (!active) return;
     setBrouillon(null);
@@ -241,10 +249,10 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
             Terminer
           </button>
         </div>
-        <BarreChargee troncons={troncons} reference={seance.referenceSeance} echelle={Math.max(prevu, tonnage, seance.referenceSeance * 1.02) || 1} taille="rail" />
+        <BarreChargee troncons={troncons} reference={seance.referenceSeance} echelle={echelle || 1} taille="rail" />
         <p class="exec__compte donnee">
-          {formatNombre(tonnage)} kg sur {formatNombre(prevu)} prévus
-          {seance.referenceSeance > 0 && `, ${formatNombre(seance.referenceSeance)} la dernière fois`}
+          {dures} {pluriel(dures, 'série')} sur {total}{tonnage > 0 && `, ${formatNombre(tonnage)} kg`}
+          {seance.referenceSeance > 0 && `, ${formatNombre(seance.referenceSeance)} kg la dernière fois`}
         </p>
       </header>
 
@@ -333,7 +341,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                   onOuvrir={() => ouvrirPave('reps')}
                 />
                 {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge, reglages.value.barre, reglages.value.disques.length ? reglages.value.disques : undefined)}</p>}
-                {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Mets la charge que tu prends. Je proposerai la suivante.</p>}
+                {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Mets la charge que tu prends : la prochaine séance partira de là.</p>}
                 {plusLourd && <p class="saisie__aide">Plus lourd que la dernière fois : une ou deux répétitions de moins, c'est normal.</p>}
               </div>
             )}
@@ -360,7 +368,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
 
       {active && !pave && (
         <div class="ressenti">
-          <p class="ressenti__titre">{reprise !== null ? `Corriger la série ${iSerie + 1}, puis confirme ton ressenti` : `Série ${iSerie + 1} finie ? Dis comment c'était`}</p>
+          <p class="ressenti__titre">{reprise !== null ? `Corriger la série ${rang}, puis confirme ton ressenti` : active.echauffement ? 'Échauffement fini ?' : `Série ${rang} finie ? Dis comment c'était`}</p>
           <div class="ressenti__choix">
             {RESSENTIS.map((r) => (
               <button key={r.nom} type="button" class="ressenti__bouton" data-appuye={r.nom === (reprise !== null ? nomRessenti(active.rpe) || 'Juste' : 'Juste')} onClick={() => valider(r.rpe)}>
@@ -383,8 +391,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
             <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const d = exo.series[exo.series.length - 1] ?? { reps: 10, charge: 0 }; ecrireSeries([...exo.series, { reps: d.reps, charge: d.charge, echauffement: false, faite: false }]); setOptions(false); }}>
               Ajouter une série
             </button>
-            {enCharge && iLibre >= 0 && (
-              <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const p = cran(exo.slug) || 2.5; const s = [...exo.series]; s.splice(iLibre, 0, { reps: 10, charge: Math.round((exo.series[iLibre].charge * 0.5) / p) * p, echauffement: true, faite: false }); ecrireSeries(s); setOptions(false); }}>
+            {enCharge && iLibre >= 0 && !exo.series.some((s) => s.faite && !s.echauffement) && (
+              <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const p = cran(exo.slug, exo.series[iLibre].charge) || 2.5; const s = [...exo.series]; s.splice(iLibre, 0, { reps: 10, charge: Math.round((exo.series[iLibre].charge * 0.5) / p) * p, echauffement: true, faite: false }); ecrireSeries(s); setOptions(false); }}>
                 Ajouter un échauffement
               </button>
             )}

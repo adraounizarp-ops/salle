@@ -160,11 +160,9 @@ select {
    ========================================================================== */
 
 .etiquette {
-  font-size: var(--t-etiquette);
-  font-weight: 600;
-  letter-spacing: var(--interlettrage);
-  text-transform: uppercase;
-  color: var(--gris-sourd);
+  font-size: var(--t-menu);
+  font-weight: 500;
+  color: var(--gris);
 }
 
 /* Chiffres alignés en colonne : Geist porte des chiffres tabulaires. */

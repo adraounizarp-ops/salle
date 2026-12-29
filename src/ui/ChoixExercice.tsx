@@ -24,6 +24,13 @@ const contient = (slug: string, mots: string[]) => {
   return mots.every((m) => t.includes(` ${m}`) || (m.length > 3 && t.includes(m)) || (SYNONYMES[m] ?? '').split(' ').some((s) => s && t.includes(` ${s}`)));
 };
 
+/** Le nom qui commence par les mots tapés d'abord, le plus court en tête : « squat » donne le squat, pas la fente bulgare. */
+const pertinence = (e: FicheExercice, q: string) => {
+  const fr = sansAccents(e.nomFr), en = sansAccents(e.nomEn);
+  const place = (n: string) => (n === q ? 0 : n.startsWith(`${q} `) ? 1 : n.startsWith(q) ? 2 : ` ${n}`.includes(` ${q}`) ? 3 : 5);
+  return Math.min(place(fr), place(en) + 0.5) * 100 + fr.length;
+};
+
 /** Au-delà, la liste ne sert plus à rien : on affine la recherche. */
 const PLAFOND = 80;
 
@@ -76,8 +83,9 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, f
 
   const resultats = useMemo(() => {
     const deja = new Set(repertoire.map((e) => e.slug));
-    return EXERCICES.filter((e) => !deja.has(e.slug) && correspond(e)).slice(0, PLAFOND);
-  }, [correspond, repertoire]);
+    const l = EXERCICES.filter((e) => !deja.has(e.slug) && correspond(e));
+    return (q ? l.sort((a, b) => pertinence(a, q) - pertinence(b, q)) : l).slice(0, PLAFOND);
+  }, [correspond, repertoire, q]);
 
   const ligne = (e: FicheExercice) => {
     const deja = dejaLa.includes(e.slug);

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { bilan, bloque, choisirModele, debloquer, effets, progresser, proposer, repli } from '../src/data/coach';
+import { GROUPES_COMPTES, bilan, bloque, choisirModele, debloquer, effets, progresser, proposer, repli, seriesVisees } from '../src/data/coach';
+import { recuperation } from '../src/data/forme';
+import { estSport, records, recordsRecents, volumeParGroupe } from '../src/data/selection';
 import { MODELES_DE_DEPART } from '../src/data/demarrage';
 import { programme, slugsDuProgramme } from '../src/data/programme';
-import { EXERCICES, type LigneModele, type SeanceFaite } from '../src/data/modele';
+import { EXERCICES, fiche, type LigneModele, type SeanceFaite } from '../src/data/modele';
 import { PROFIL_PAR_DEFAUT, decaler, joursEntre } from '../src/data/suivi';
 
 const M = Date.now();
@@ -17,7 +19,7 @@ describe('progression', () => {
   it('haut de fourchette atteint : + 2,5 kg à la barre, + 5 aux jambes, + 2 aux haltères', () => {
     expect(progresser(l, [s(3, 60, [8, 8, 8])])).toMatchObject({ charge: 62.5, sens: 'monte' });
     expect(progresser({ ...l, slug: 'squat' }, [s(3, 100, [8, 8, 8], undefined, 'squat')]).charge).toBe(105);
-    expect(progresser({ ...l, slug: 'bicep-curl' }, [s(3, 12, [8, 8, 8], undefined, 'bicep-curl')]).charge).toBe(14);
+    expect(progresser({ ...l, slug: 'bicep-curl' }, [s(3, 24, [8, 8, 8], undefined, 'bicep-curl')]).charge).toBe(26);
   });
   it('réussi mais à la limite : on confirme', () => {
     expect(progresser(l, [s(3, 60, [8, 8, 8], 10)])).toMatchObject({ charge: 60, sens: 'tient' });
@@ -74,6 +76,48 @@ describe('ce que la relecture a trouvé', () => {
   });
 });
 
+describe('ce que le contrôle 3 a trouvé', () => {
+  const lat: LigneModele = { slug: 'lateral-raise', series: 3, reps: [10, 12], charge: 0, reposSec: 75 };
+  it('un cran trop gros pour la charge : des répétitions d’abord, puis 1 kg et pas 2', () => {
+    expect(progresser(lat, [s(3, 8, [12, 12, 12], undefined, 'lateral-raise')])).toMatchObject({ charge: 8, vise: 13, sens: 'tient' });
+    expect(progresser(lat, [s(3, 8, [14, 14, 14], undefined, 'lateral-raise')])).toMatchObject({ charge: 9, sens: 'monte' });
+  });
+  it('une première séance faite en légère garde ses charges', () => {
+    const h = [{ ...s(3, 60, [8, 8], undefined, 'barbell-row', 'x'), version: 'legere' as const }];
+    expect(progresser({ ...l, slug: 'barbell-row', charge: 0 }, h)).toMatchObject({ charge: 60, avant: 60, sens: 'tient' });
+  });
+  it('un modèle tout neuf ne passe pas devant une séance reposée depuis 6 jours', () => {
+    const m = (id: string, favorite: boolean) => ({ id, nom: id, favorite, lignes: [{ ...l, slug: 'squat' }] });
+    expect(choisirModele([m('neuf', true), m('jambes', false)], [s(6, 100, [8, 8], undefined, 'squat', 'jambes')], M)!.modele.id).toBe('jambes');
+  });
+  it('chaque programme atteint les séries que le Coach demande', () => {
+    for (const materiel of ['salle', 'halteres', 'corps'] as const) for (const n of [2, 3, 4, 5]) {
+      const v = new Map<string, number>();
+      for (const m of programme({ ...PROFIL_PAR_DEFAUT, materiel, joursParSemaine: n })) for (const x of m.lignes) v.set(fiche(x.slug).groupe, (v.get(fiche(x.slug).groupe) ?? 0) + x.series);
+      for (const g of GROUPES_COMPTES) expect(v.get(g) ?? 0, `${materiel}, ${n} jours, ${g}`).toBeGreaterThanOrEqual(seriesVisees(n));
+    }
+  });
+  it('le bilan compte tous les exercices bloqués, le sommeil et les repas', () => {
+    const plat = (slug: string) => [12, 9, 6, 3].map((j) => s(j, 90, [7, 7, 7], undefined, slug));
+    const m = { id: 'x', nom: 'X', favorite: false, lignes: [l, { ...l, slug: 'squat' }] };
+    const b = bilan([...plat('bench-press'), ...plat('squat')], [m], 3, M, { repas: { ecart: -667, besoin: 2400, jours: 5 }, sommeil: { manque: 200, nuits: 7, coucher: '22 h' } });
+    expect(b.titre).toContain('2 exercices stagnent');
+    expect(b.constats.map((c) => c.titre).join(' ').replace(/\s/g, ' ')).toMatch(/2 exercices n’avancent plus.*3 h 20 de sommeil en retard.*Il manque 667 kcal/);
+  });
+  it('un record se bat : ni la première fois, ni une séance légère', () => {
+    expect(recordsRecents([s(3, 60, [8])])).toHaveLength(0);
+    expect(recordsRecents([s(6, 60, [8]), s(3, 65, [8])])).toHaveLength(1);
+    expect(recordsRecents([s(6, 60, [8]), { ...s(3, 65, [8]), version: 'legere' as const }])).toHaveLength(0);
+    expect(records([s(3, 32.5, [12, 14])]).get('bench-press')).toMatchObject({ reps: 14 });
+  });
+  it('un sport en minutes n’est ni une séance ni des séries', () => {
+    const b = s(1, 0, [5400], undefined, 'badminton');
+    expect(estSport(b)).toBe(true);
+    expect(volumeParGroupe([b], 7)).toHaveLength(0);
+    expect(recuperation([b], M).get('jambes')!.part).toBeLessThan(0.6);
+  });
+});
+
 describe('ce que le contrôle a trouvé', () => {
   const ligne = { slug: 'bench-press', series: 3, reps: [8, 12] as [number, number], charge: 0, reposSec: 120 };
   it('la cible ne passe jamais sous ce qui a déjà été fait', () => {
@@ -85,7 +129,7 @@ describe('ce que le contrôle a trouvé', () => {
       const x = repli(slug, c);
       if (x !== null) expect(x).toBeLessThan(c);
     }
-    expect(repli('lateral-raise', 2)).toBeNull();
+    expect(repli('lateral-raise', 1)).toBeNull();
   });
   it('hier soir est « hier », pas « aujourd’hui »', () => {
     const hier = new Date(2026, 11, 28, 19, 30).getTime(), matin = new Date(2026, 11, 29, 3, 30).getTime();
@@ -99,7 +143,7 @@ describe('bilan et habitudes', () => {
     const h = [s(28, 60, [8, 8, 8]), s(20, 60, [8, 7, 7]), s(13, 60, [7, 7, 7]), s(6, 60, [8, 7, 7])];
     expect(bloque(h, 'bench-press')).toBe(true);
     expect(bloque([...h, s(1, 65, [8, 8, 8])], 'bench-press')).toBe(false);
-    expect(bilan(h, MODELES_DE_DEPART, 3, M).constats.some((c) => c.detail.includes('3 séances sans progrès'))).toBe(true);
+    expect(bilan(h, MODELES_DE_DEPART, 3, M).constats.some((c) => c.detail.includes('3 séances à 60 kg'))).toBe(true);
   });
   it('sans séance, ne prétend rien', () => {
     expect(bilan([], MODELES_DE_DEPART, 3, M).titre).toBe('Pas encore de séance à analyser');

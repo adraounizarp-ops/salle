@@ -149,6 +149,7 @@ button.ligne:active,
 }
 
 .grand__unite {
+  line-height: 1.25;
   font-size: var(--t-corps);
   font-weight: 500;
   letter-spacing: 0;
@@ -234,6 +235,12 @@ details[open] > summary svg:last-child {
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* Une feuille ouverte occupe le bas : l'annonce passe en haut. */
+body:has(.feuille) .annonce {
+  bottom: auto;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
 }
 
 @keyframes annonce-entree {

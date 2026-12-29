@@ -107,6 +107,43 @@ export const indexer = (lignes: readonly LigneAliment[]): Aliment[] => lignes.ma
 
 const VIDES = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'a', 'au', 'aux', 'd', 'l', 'et', 'en']);
 
+/**
+ * Le mot seul, tel qu'on le dit à table, et la ligne de Ciqual qu'il désigne le plus
+ * souvent. « Skyr » n'y est pas : la ligne la plus proche est donnée sous son vrai nom.
+ */
+export const EVIDENTS: Record<string, string[]> = {
+  skyr: ['Spécialité laitière riche en protéines, nature', 'Fromage blanc, nature, 0% MG'],
+  banane: ['Banane, chair sans peau, crue'], pomme: ['Pomme, chair et peau, crue'], avocat: ['Avocat, chair sans peau, sans noyau, cru'],
+  pate: ['Pâtes sèches, standard, cuites, sans sel ajouté', 'Pâtes sèches, au blé complet, cuites, sans sel ajouté'],
+  riz: ['Riz blanc, cuit, sans sel ajouté', 'Riz basmati, cuit, sans sel ajouté'],
+  cafe: ['Café, non instantané, sans sucres ajoutés, prêt à boire', 'Café expresso, non instantané, sans sucres ajoutés, prêt à boire'],
+  poulet: ['Poulet, filet sans peau grillé/poêlé', 'Poulet, filet sans peau cru'], dinde: ['Dinde, escalope rôtie/cuite au four'],
+  steak: ['Boeuf, steak haché 5% MG cuit', 'Boeuf, steak haché 15% MG cuit'], boeuf: ['Boeuf, steak haché 5% MG cuit', 'Boeuf, faux-filet rôti/cuit au four'],
+  thon: ['Thon, au naturel, appertisé, égoutté'], saumon: ['Saumon, cuit, sans précision (aliment moyen)'],
+  oeuf: ['Oeuf dur', 'Oeuf au plat, sans matière grasse', 'Oeuf brouillé, avec matière grasse'],
+  lait: ['Lait demi-écrémé (aliment moyen)'], yaourt: ['Yaourt ou lait fermenté, nature', 'Yaourt à la grecque nature'], pain: ['Pain (aliment moyen)'],
+  'pomme terre': ['Pomme de terre, cuite (aliment moyen)'], brocoli: ['Brocoli, cuit (aliment moyen)'], jambon: ['Jambon cuit, supérieur, découenné dégraissé'],
+  avoine: ['Flocons d\'avoine'], tomate: ['Tomate sans précision, crue (aliment moyen)'], amande: ['Amande, avec peau, sans sel ajouté'],
+};
+
+/** Ce qui se compte à la pièce : personne ne pèse un œuf. Poids moyens de la partie mangée. */
+const PIECES: [RegExp, string, string, number][] = [
+  [/^oeuf (dur|poche|cru|au plat|a la coque|brouille)/, 'œuf', 'œufs', 50], [/^banane chair sans peau crue/, 'banane', 'bananes', 120], [/^pomme (chair|[a-z]+ chair)/, 'pomme', 'pommes', 150],
+  [/^(orange|poire) chair/, 'fruit', 'fruits', 150], [/^kiwi chair/, 'kiwi', 'kiwis', 75], [/^clementine/, 'clémentine', 'clémentines', 60], [/^(yaourt|fromage blanc|specialite laitiere)/, 'pot', 'pots', 125],
+  [/^pain (aliment moyen|au levain|complet|de mie|blanc)/, 'tranche', 'tranches', 30], [/^avocat chair/, 'avocat', 'avocats', 140],
+];
+export function pieces(nom: string): { nom: string; g: number }[] {
+  const p = PIECES.find(([re]) => re.test(simple(nom)));
+  return p ? [1, 2, 3].map((n) => ({ nom: `${n} ${n > 1 ? p[2] : p[1]}`, g: n * p[3] })) : [];
+}
+
+/** Tous les mots tapés sont dans le nom : pour retrouver ce qu'on a déjà mangé. */
+export const ressemble = (nom: string, demande: string): boolean => {
+  const parts = simple(nom).split(' ');
+  const mots = simple(demande).split(' ').filter((m) => m && !VIDES.has(m)).map(racine);
+  return mots.length > 0 && mots.every((m) => parts.some((x) => x.startsWith(m)));
+};
+
 /** Pluriel toléré : « oeufs » trouve « Oeuf ». */
 const racine = (mot: string) => (mot.length > 3 ? mot.replace(/[sx]$/, '') : mot);
 
@@ -114,8 +151,11 @@ export function chercher(aliments: readonly Aliment[], demande: string, combien 
   const entiers = simple(demande).split(' ').filter((m) => m && !VIDES.has(m));
   const mots = entiers.map(racine);
   if (mots.join('').length < 2) return [];
+  const evidents = EVIDENTS[mots.join(' ')] ?? [];
   const trouves: { ligne: LigneAliment; note: number }[] = [];
   for (const { ligne, cherche } of aliments) {
+    const rang = evidents.indexOf(ligne[1]);
+    if (rang >= 0) { trouves.push({ ligne, note: 1000 - rang }); continue; }
     const parts = cherche.split(' ');
     let n = 0;
     for (const [k, m] of mots.entries()) {
@@ -127,7 +167,7 @@ export function chercher(aliments: readonly Aliment[], demande: string, combien 
     }
     if (n < 0) continue;
     // Les noms courts sont les aliments simples ; ce que Ciqual moyenne est un bon défaut.
-    trouves.push({ ligne, note: n - cherche.length / 4 + (/aliment moyen/.test(cherche) ? 15 : 0) - (/\bcrue?\b/.test(cherche) && /viande|poulet|boeuf|porc|dinde|riz|pate/.test(cherche) ? 6 : 0) });
+    trouves.push({ ligne, note: n - cherche.length / 4 + (/aliment moyen/.test(cherche) ? 15 : 0) - (/\bcrue?\b/.test(cherche) && /viande|poulet|boeuf|porc|dinde|riz|pate/.test(cherche) ? 6 : 0) - (/\b(poudre|moulu|bebe|1er age|2e age)\b/.test(cherche) ? 40 : 0) });
   }
   return trouves.sort((a, b) => b.note - a.note).slice(0, combien).map((t) => t.ligne);
 }

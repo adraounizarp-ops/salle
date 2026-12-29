@@ -8,6 +8,7 @@ import { horloge } from '../data/suivi';
 import { BarreChargee } from '../ui/BarreChargee';
 import { Confirmation } from '../ui/Confirmation';
 import { Ecran, Section } from '../ui/Ecran';
+import { FeuilleSport } from '../ui/FeuilleSport';
 import { Icone } from '../ui/Icone';
 import { Illustration } from '../ui/Illustration';
 import { Segmente } from '../ui/Segmente';
@@ -26,6 +27,7 @@ interface Props {
 export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, onGerer }: Props) {
   const [version, setVersion] = useState<Version>(versionConseillee.value);
   const [aAbandonner, setAAbandonner] = useState(false);
+  const [sport, setSport] = useState(false);
   const p = proposition(version);
   const courante = enCours.value;
   const autres = modeles.value.filter((m) => m.id !== modeleRegarde.value?.id && m.lignes.length > 0);
@@ -100,7 +102,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
           onChange={setVersion}
         />
 
-        <p class="texte">{faite && faite.modeleId !== p.modele.id && `Déjà une séance aujourd’hui : ${faite.nom}. `}{p.raison}</p>
+        <p class="texte">{faite && faite.modeleId !== p.modele.id && `${faite.nom}, c’est fait pour aujourd’hui. Celle-ci est la suivante. `}{p.raison}</p>
 
         <ul class="bloc bloc--lignes">
           {p.lignes.map((l) => {
@@ -178,6 +180,15 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
             </button>
           </li>
           <li>
+            <button type="button" class="ligne" onClick={() => setSport(true)}>
+              <span class="ligne__texte">
+                <span class="ligne__nom">Noter un sport</span>
+                <span class="ligne__detail">Badminton, course, vélo : une durée suffit</span>
+              </span>
+              <Icone nom="chevron-droit" taille={18} />
+            </button>
+          </li>
+          <li>
             <button type="button" class="ligne" onClick={onGerer}>
               <span class="ligne__texte">
                 <span class="ligne__nom">Mes séances</span>
@@ -188,6 +199,8 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
           </li>
         </ul>
       </Section>
+
+      {sport && <FeuilleSport onFermer={() => setSport(false)} />}
     </Ecran>
   );
 }

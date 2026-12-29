@@ -26,11 +26,6 @@ export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle,
     <Ecran
       titre="Mes séances"
       onRetour={onRetour}
-      action={
-        <button type="button" class="bouton-rond bouton-rond--vert" onClick={onNouvelle} aria-label="Nouvelle séance">
-          <Icone nom="plus" taille={22} />
-        </button>
-      }
     >
       <div class="filtres" role="group" aria-label="Filtrer les séances">
         {(
@@ -55,9 +50,9 @@ export function Seances({ modeles, historique, onOuvrir, onFavorite, onNouvelle,
       <Section>
         {visibles.length === 0 ? (
           <div class="vide">
-            <p class="vide__titre">Aucune séance en favorite</p>
+            <p class="vide__titre">Aucune favorite</p>
             <p class="vide__texte">
-              Touche l'étoile d'une séance : le coach la choisira plus volontiers.
+              Touche l'étoile d'une séance : à repos égal, le coach la propose en premier.
             </p>
           </div>
         ) : (

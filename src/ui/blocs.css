@@ -339,6 +339,11 @@ details[open] > summary svg:last-child {
   bottom: calc(var(--h-onglets) + var(--bas-sur) + 88px);
 }
 
+/* En séance, il n'y a pas d'onglets : l'annonce se pose au-dessus des trois ressentis. */
+.shell:has(.ressenti) .annonce {
+  bottom: calc(var(--bas-sur) + 148px);
+}
+
 /* Dans une feuille, l'anneau de focus se fait couper par le bord : il rentre. */
 .feuille .champ__saisie:focus-visible {
   outline-offset: -2px;

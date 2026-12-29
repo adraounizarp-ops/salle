@@ -1,3 +1,4 @@
+import { useState } from 'preact/hooks';
 import { formatCharge } from '../data/metriques';
 import { Icone } from './Icone';
 import './reglette.css';
@@ -15,10 +16,16 @@ interface Props {
 }
 
 /**
- * Un réglage par incréments. Pas de champ de saisie : le clavier iOS n'a pas de
- * pas de 2,5 kg, et deux gros boutons vont plus vite que taper un nombre.
+ * Un réglage par incréments, et le nombre se tape aussi : de 20 à 80 kg, vingt-quatre
+ * appuis sur « + » ne sont pas un réglage.
  */
 export function Reglette({ nom, valeur, pas, min, max, unite, suffixeValeur, onChange }: Props) {
+  const [texte, setTexte] = useState<string | null>(null);
+  const poser = () => {
+    const n = Number((texte ?? '').replace(',', '.'));
+    if (texte !== null && texte.trim() !== '' && Number.isFinite(n)) onChange(borne(n));
+    setTexte(null);
+  };
   const borne = (v: number) => Math.min(max, Math.max(min, Math.round(v * 100) / 100));
 
   return (
@@ -39,10 +46,20 @@ export function Reglette({ nom, valeur, pas, min, max, unite, suffixeValeur, onC
           <Icone nom="moins" taille={18} />
         </button>
 
-        <span class="reglette__valeur donnee" aria-live="polite">
-          {formatCharge(valeur)}
+        <label class="reglette__valeur donnee">
+          <input
+            class="reglette__saisie"
+            inputMode="decimal"
+            aria-label={nom}
+            size={Math.max(2, (texte ?? formatCharge(valeur)).length)}
+            value={texte ?? formatCharge(valeur)}
+            onFocus={(e) => (e.target as HTMLInputElement).select()}
+            onInput={(e) => setTexte((e.target as HTMLInputElement).value)}
+            onBlur={poser}
+            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          />
           {unite && <span class="reglette__unite">{unite}</span>}
-        </span>
+        </label>
 
         <button
           type="button"

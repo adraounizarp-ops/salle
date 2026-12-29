@@ -134,4 +134,7 @@ export interface SeanceEnCours {
   raisons?: Record<string, string>;
   /** Charge la plus lourde de la dernière fois, par exercice. */
   chargeAvant?: Record<string, number>;
+  /** L'exercice affiché et le repos en cours : l'iPhone peut recharger l'app à tout moment. */
+  exo?: number;
+  repos?: { fin: number; total: number; prochaine: string; vers: number };
 }

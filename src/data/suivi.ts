@@ -135,6 +135,9 @@ export function midi(cle: string): number {
 
 export const decaler = (cle: string, jours: number): string => cleJour(midi(cle) + jours * JOUR);
 
+/** Combien de jours de calendrier séparent deux dates : hier soir est « hier », même à neuf heures d'ici. */
+export const joursEntre = (avant: number, apres: number): number => Math.round((midi(cleJour(apres)) - midi(cleJour(avant))) / JOUR);
+
 export const minuteDuJour = (d: number): number => {
   const x = new Date(d);
   return x.getHours() * 60 + x.getMinutes();

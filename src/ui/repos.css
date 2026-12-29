@@ -76,7 +76,7 @@
 
 .repos__boutons {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
   width: 100%;
   margin-top: 6px;
@@ -85,4 +85,46 @@
 .repos__titre {
   font-size: var(--t-appui);
   color: var(--gris);
+}
+
+/* Pendant une correction, le repos tient en un bandeau au-dessus du contenu. */
+.repos-bandeau {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--cible);
+  padding: 0 14px;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--carte-haute);
+  border: 1px solid var(--trait-appuye);
+  font-size: var(--t-corps);
+}
+
+.repos-bandeau__piste {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+}
+
+.repos-bandeau__piste > span {
+  display: block;
+  height: 100%;
+  background: var(--vert);
+}
+
+@media (max-height: 700px) {
+  .repos__anneau {
+    width: 190px;
+  }
+
+  .repos__temps {
+    font-size: 2.6rem;
+  }
+
+  .repos__contenu {
+    gap: 12px;
+  }
 }

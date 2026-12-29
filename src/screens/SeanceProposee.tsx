@@ -1,10 +1,12 @@
 import { useState } from 'preact/hooks';
-import { enSecondes, formatCharge, formatNombre, pluriel, produitTonnage } from '../data/metriques';
+import { effort, formatCharge, formatNombre, pluriel, produitTonnage, tonnageExercice } from '../data/metriques';
 import type { Proposition, Version } from '../data/coach';
 import { choixDuCoach, modeleChoisi, modeleRegarde, proposition, seancesDuJour, versionConseillee } from '../data/etat';
-import { enCours, modeles } from '../data/magasin';
+import { abandonner, enCours, modeles } from '../data/magasin';
 import { fiche } from '../data/modele';
+import { horloge } from '../data/suivi';
 import { BarreChargee } from '../ui/BarreChargee';
+import { Confirmation } from '../ui/Confirmation';
 import { Ecran, Section } from '../ui/Ecran';
 import { Icone } from '../ui/Icone';
 import { Illustration } from '../ui/Illustration';
@@ -23,9 +25,48 @@ interface Props {
 /** L'onglet Séance : une séance prête, ses raisons, et de quoi en prendre une autre. */
 export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, onGerer }: Props) {
   const [version, setVersion] = useState<Version>(versionConseillee.value);
+  const [aAbandonner, setAAbandonner] = useState(false);
   const p = proposition(version);
   const courante = enCours.value;
   const autres = modeles.value.filter((m) => m.id !== modeleRegarde.value?.id && m.lignes.length > 0);
+
+  // Une séance entamée passe avant tout conseil : on la reprend, ou on la ferme.
+  if (courante) {
+    const series = courante.exercices.flatMap((e) => e.series);
+    const faites = series.filter((s) => s.faite).length;
+    const kg = courante.exercices.reduce((t, e) => t + tonnageExercice(e.series, fiche(e.slug).type, true), 0);
+    return (
+      <Ecran titre={courante.nom} sous={`En cours, commencée à ${horloge(new Date(courante.debut).getHours() * 60 + new Date(courante.debut).getMinutes())}`} pied={<button type="button" class="bouton bouton--vert bouton--plein" onClick={onReprendre}>Reprendre</button>}>
+        <div class="pile">
+          <p class="texte">{faites} {pluriel(faites, 'série faite', 'séries faites')} sur {series.length}{kg > 0 && `, ${formatNombre(kg)} kg`}. Tout est gardé tant que tu ne l'as pas terminée.</p>
+          <ul class="bloc bloc--lignes">
+            {courante.exercices.map((e, i) => {
+              const n = e.series.filter((s) => s.faite).length;
+              return (
+                <li key={`${e.slug}-${i}`}>
+                  <div class="ligne">
+                    <Illustration slug={e.slug} nom={fiche(e.slug).nomFr} taille={44} />
+                    <span class="ligne__texte"><span class="ligne__nom">{fiche(e.slug).nomFr}</span></span>
+                    <span class="ligne__valeur">{n} / {e.series.length}<span class="gris">{pluriel(e.series.length, 'série')}</span></span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <button type="button" class="bouton bouton--corail bouton--plein" onClick={() => (faites ? setAAbandonner(true) : void abandonner())}>Abandonner cette séance</button>
+        </div>
+        {aAbandonner && (
+          <Confirmation
+            titre="Abandonner cette séance ?"
+            texte={`${faites} ${pluriel(faites, 'série faite sera perdue', 'séries faites seront perdues')}. Pour les garder, reprends-la puis touche « Terminer ».`}
+            action="Abandonner la séance"
+            onConfirmer={() => { setAAbandonner(false); void abandonner(); }}
+            onFermer={() => setAAbandonner(false)}
+          />
+        )}
+      </Ecran>
+    );
+  }
 
   if (!p) {
     return (
@@ -46,15 +87,9 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
       titre={p.modele.nom}
       sous={`${ici ? (faite ? 'Conseillée la prochaine fois' : 'Conseillée aujourd’hui') : 'Ton choix'}, environ ${p.minutes} min`}
       pied={
-        courante ? (
-          <button type="button" class="bouton bouton--vert bouton--plein" onClick={onReprendre}>
-            Reprendre « {courante.nom} »
-          </button>
-        ) : (
-          <button type="button" class="bouton bouton--vert bouton--plein" onClick={() => onDemarrer(p)}>
-            Commencer
-          </button>
-        )
+        <button type="button" class="bouton bouton--vert bouton--plein" onClick={() => onDemarrer(p)}>
+          Commencer
+        </button>
       }
     >
       <div class="pile">
@@ -65,7 +100,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
           onChange={setVersion}
         />
 
-        <p class="texte">{faite && `Tu as déjà fait ${faite.nom} aujourd’hui. `}{p.raison}</p>
+        <p class="texte">{faite && faite.modeleId !== p.modele.id && `Déjà une séance aujourd’hui : ${faite.nom}. `}{p.raison}</p>
 
         <ul class="bloc bloc--lignes">
           {p.lignes.map((l) => {
@@ -80,7 +115,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
                     <span class="ligne__detail">{l.sens === 'neuf' ? f.muscle : l.raison}</span>
                   </span>
                   <span class="ligne__valeur">
-                    {enCharge ? (l.charge > 0 ? `${formatCharge(l.charge)} kg` : 'à trouver') : `${l.vise} ${enSecondes(f.type) ? 's' : 'reps'}`}
+                    {enCharge ? (l.charge > 0 ? `${formatCharge(l.charge)} kg` : 'à trouver') : effort(f.type, l.vise)}
                     <span class="gris">{enCharge ? `${l.series} × ${l.vise}` : `${l.series} ${pluriel(l.series, 'série')}`}</span>
                   </span>
                 </div>
@@ -99,7 +134,11 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
               troncons={p.lignes.filter((l) => produitTonnage(fiche(l.slug).type) && l.charge > 0).map((l) => ({ id: l.slug, libelle: fiche(l.slug).nomFr, tonnage: l.series * l.vise * l.charge }))}
               reference={version === 'prevue' ? p.reference : 0}
               libelleReference="La dernière fois"
+              echelle={Math.max(p.tonnage, version === 'prevue' ? p.reference : 0)}
             />
+            {version === 'prevue' && p.tonnage < p.reference && p.lignes.some((l) => l.sens === 'monte') && (
+              <p class="gris espace">Moins de kilos que la dernière fois, et c'est voulu : la charge monte, donc les répétitions baissent.</p>
+            )}
           </div>
         )}
       </div>
@@ -120,17 +159,15 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
               </li>
             );
           })}
-          {!courante && (
-            <li>
-              <button type="button" class="ligne" onClick={onLibre}>
-                <span class="ligne__texte">
-                  <span class="ligne__nom">Séance libre</span>
-                  <span class="ligne__detail">Tu choisis les exercices en route</span>
-                </span>
-                <Icone nom="chevron-droit" taille={18} />
-              </button>
-            </li>
-          )}
+          <li>
+            <button type="button" class="ligne" onClick={onLibre}>
+              <span class="ligne__texte">
+                <span class="ligne__nom">Séance libre</span>
+                <span class="ligne__detail">Tu choisis les exercices en route</span>
+              </span>
+              <Icone nom="chevron-droit" taille={18} />
+            </button>
+          </li>
           <li>
             <button type="button" class="ligne" onClick={onApresCoup}>
               <span class="ligne__texte">

@@ -1,4 +1,5 @@
 import { seriesDures, tonnageExercice, unRmEpley } from './metriques';
+import { joursEntre } from './suivi';
 import { fiche, type ExerciceFait, type Modele, type SeanceFaite } from './modele';
 
 /**
@@ -19,9 +20,6 @@ export const tonnageSeance = (s: SeanceFaite): number =>
 
 export const seriesSeance = (s: SeanceFaite): number =>
   s.exercices.reduce((n, e) => n + seriesDures(e.series), 0);
-
-/** Kilos par minute : même tonnage en moins de temps, c'est un progrès. */
-export const densite = (s: SeanceFaite): number => (tonnageSeance(s) / s.dureeSec) * 60;
 
 // --- Fenêtres de temps -------------------------------------------------------
 
@@ -225,12 +223,12 @@ export function exercicesConnus(
 // --- Mise en forme du temps --------------------------------------------------
 
 export function ilYA(date: number): string {
-  const jours = Math.floor((Date.now() - date) / JOUR);
+  const jours = joursEntre(date, Date.now());
   if (jours <= 0) return "aujourd'hui";
   if (jours === 1) return 'hier';
-  if (jours < 7) return `il y a ${jours} j`;
+  if (jours < 7) return `il y a ${jours} jours`;
   const semaines = Math.floor(jours / 7);
-  if (semaines < 5) return `il y a ${semaines} sem.`;
+  if (semaines < 5) return `il y a ${semaines} semaine${semaines > 1 ? 's' : ''}`;
   return `il y a ${Math.floor(jours / 30)} mois`;
 }
 
@@ -251,10 +249,10 @@ const MOIS = [
 const JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
 
 export const nomMois = (mois: number) => MOIS[mois];
-export const nomMoisCourt = (mois: number) => MOIS[mois].slice(0, 4).replace('juil', 'juil');
+export const nomMoisCourt = (mois: number) => ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][mois];
 export const nomJourCourt = (d: Date) => JOURS[d.getDay()].slice(0, 3);
 
-export const dateLongue = (d: Date) => `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}`;
+export const dateLongue = (d: Date) => `${JOURS[d.getDay()]} ${d.getDate()} ${MOIS[d.getMonth()]}${d.getFullYear() === new Date().getFullYear() ? '' : ` ${d.getFullYear()}`}`;
 
 /** Une séance passée relue comme un modèle : pour la refaire, ou préparer la suivante. */
 export const modeleDe = (s: SeanceFaite): Modele => ({

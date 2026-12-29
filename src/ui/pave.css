@@ -76,8 +76,8 @@
 .pave__idem-texte {
   font-size: var(--t-etiquette);
   font-weight: 600;
-  letter-spacing: var(--interlettrage);
-  text-transform: uppercase;
+  line-height: 1.25;
+  text-align: center;
 }
 
 .pave__valider {

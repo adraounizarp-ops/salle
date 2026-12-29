@@ -2,7 +2,7 @@ import { signal } from '@preact/signals';
 import * as db from './base';
 import { REGLAGES_PAR_DEFAUT, type BilanImport, type Reglages } from './base';
 import { MODELES_DE_DEPART, historiqueDeDemonstration } from './demarrage';
-import type { Mesure, Modele, SeanceEnCours, SeanceFaite } from './modele';
+import { fiche, type LigneModele, type Mesure, type Modele, type SeanceEnCours, type SeanceFaite } from './modele';
 import { passages, progresser, type Proposition } from './coach';
 import type { Serie } from './metriques';
 import { prechargerIllustrations } from './precache';
@@ -130,6 +130,14 @@ export function preparer(p: Proposition): SeanceEnCours {
 export const seriesVides = (combien: number, reps: number, charge: number): Serie[] =>
   Array.from({ length: combien }, () => ({ reps, charge, echauffement: false, faite: false }));
 
+/** Un exercice jamais réglé : une fourchette qui a du sens pour ce qu'on y compte. */
+export function ligneNeuve(slug: string): LigneModele {
+  const f = fiche(slug);
+  if (f.type === 'distance_duree') return { slug, series: 1, reps: [600, 1200], charge: 0, reposSec: 60 };
+  if (f.type === 'duree') return { slug, series: 3, reps: [30, 60], charge: 0, reposSec: 60 };
+  return { slug, series: 3, reps: [8, 12], charge: 0, reposSec: 120 };
+}
+
 /** Une séance sans modèle : on choisit les exercices en route. */
 export const seanceLibre = (): SeanceEnCours => ({
   modeleId: null, nom: 'Séance libre', debut: Date.now(), exercices: [], referenceExercice: {}, referenceSeance: 0, reposParExercice: {}, raisons: {}, chargeAvant: {},
@@ -139,7 +147,7 @@ export const seanceLibre = (): SeanceEnCours => ({
 export function ajouterExercice(s: SeanceEnCours, slug: string, place = s.exercices.length): SeanceEnCours {
   // Si l'exercice est dans une de tes séances, on garde sa fourchette et son repos.
   const connue = modeles.value.flatMap((m) => m.lignes).find((x) => x.slug === slug);
-  const l = progresser(connue ?? { slug, series: 3, reps: [8, 12], charge: 0, reposSec: 120 }, historique.value);
+  const l = progresser(connue ?? ligneNeuve(slug), historique.value);
   const dernier = passages(historique.value, slug).at(-1);
   const exercices = [...s.exercices];
   exercices.splice(place, 0, { slug, series: seriesVides(l.series, l.vise, l.charge) });
@@ -296,7 +304,7 @@ export async function majHabitudes(h: string[]): Promise<void> {
   await db.ecrireHabitudes(h);
 }
 
-/** Range une séance déjà faite, saisie d'un bloc après coup. */
+/** Range une séance saisie d'un bloc après coup, ou une séance corrigée. */
 export async function enregistrerSeance(s: SeanceFaite): Promise<void> {
   await db.ecrireSeance(s);
   await relireHistorique();

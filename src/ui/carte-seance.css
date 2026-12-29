@@ -1,11 +1,4 @@
-/* Cartes de seance : compacte a l'accueil, en ligne dans la liste. */
-
-/* --- Carte compacte, defilement horizontal --------------------------------- */
-
-/* Pas d'accrochage : `scroll-snap-type: x proximity` ramenait les petits
-   balayages a leur point de depart, ce qui se ressent exactement comme une
-   bande qui refuse de bouger. */
-
+/* Cartes de seance : en ligne dans la liste. */
 
 /* --- Ligne de liste --------------------------------------------------------- */
 

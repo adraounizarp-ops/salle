@@ -46,3 +46,8 @@
   background: var(--carte-haute);
   border-color: var(--trait-appuye);
 }
+
+/* L'exercice qui bloque l'enregistrement se désigne tout seul. */
+.apres__exo[data-fautif='true'] .champ__saisie {
+  border-color: var(--corail);
+}

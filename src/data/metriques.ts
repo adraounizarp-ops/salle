@@ -22,8 +22,23 @@ export interface Serie {
 
 export const produitTonnage = (type: TypeExercice): boolean => type === 'charge_reps';
 
-/** Exercices tenus : on compte des secondes, pas des répétitions. */
+/** Exercices tenus ou cardio : on compte du temps, pas des répétitions. */
 export const enSecondes = (type: TypeExercice): boolean => type === 'duree' || type === 'distance_duree';
+
+/** Ce qu'on compte sur une série, en toutes lettres : « 8 rép. », « 45 s », « 12 min ». */
+export const effort = (type: TypeExercice, n: number): string =>
+  type === 'distance_duree' ? `${formatCharge(Math.round((n / 60) * 10) / 10)}\u00a0min` : type === 'duree' ? `${n}\u00a0s` : `${n}\u00a0rép.`;
+
+/** Une série telle qu'on la lit partout : « 8 × 62,5 kg », « 12 rép. », « 45 s ». */
+export const decrireSerie = (s: Serie, type: TypeExercice): string =>
+  type === 'charge_reps' && s.charge > 0 ? `${s.reps} × ${formatCharge(s.charge)}\u00a0kg` : effort(type, s.reps);
+
+/** Le plus petit pas utile sur ce qu'on compte : une répétition, cinq secondes, une minute. */
+export const pasEffort = (type: TypeExercice): number => (type === 'distance_duree' ? 60 : type === 'duree' ? 5 : 1);
+
+/** Au-delà, c'est presque toujours un doigt qui a glissé. */
+export const douteuse = (type: TypeExercice, reps: number, charge: number): boolean =>
+  type === 'charge_reps' ? charge > 400 || reps > 60 : type === 'duree' ? reps > 1800 : type === 'distance_duree' ? reps > 5 * 3600 : reps > 200;
 
 export function tonnageSerie(s: Serie, type: TypeExercice): number {
   if (!produitTonnage(type) || s.echauffement) return 0;
@@ -45,54 +60,6 @@ export function seriesDures(series: readonly Serie[]): number {
 export function unRmEpley(charge: number, reps: number): number | null {
   if (charge <= 0 || reps <= 0 || reps > 12) return null;
   return Math.round(charge * (1 + reps / 30) * 10) / 10;
-}
-
-// --- Comparaison à la séance précédente --------------------------------------
-
-export type Etat = 'devant' | 'derriere' | 'egal' | 'sans_reference';
-
-export interface Comparaison {
-  etat: Etat;
-  projete: number;
-  reference: number;
-  ecart: number;
-  /** Pourcentage d'écart, négatif quand on est en dessous. */
-  pourcent: number;
-}
-
-/** Sous ce seuil, l'écart est du bruit de mesure : on ne dit rien. */
-const SEUIL = 0.02;
-
-export function comparer(projete: number, reference: number): Comparaison {
-  if (reference <= 0) {
-    return { etat: 'sans_reference', projete, reference, ecart: 0, pourcent: 0 };
-  }
-  const ecart = projete - reference;
-  const pourcent = (ecart / reference) * 100;
-  const etat: Etat = pourcent < -SEUIL * 100 ? 'derriere' : pourcent > SEUIL * 100 ? 'devant' : 'egal';
-  return { etat, projete, reference, ecart, pourcent };
-}
-
-/**
- * De quoi rendre l'alerte actionnable : ce qu'il reste à faire pour égaler.
- * Renvoie null quand il n'y a rien à rattraper.
- */
-export function pourEgaler(
-  comparaison: Comparaison,
-  reps: number,
-  charge: number,
-): { series: number; reps: number; charge: number } | null {
-  if (comparaison.etat !== 'derriere') return null;
-  const parSerie = reps * charge;
-  if (parSerie <= 0) return null;
-  return { series: Math.ceil(-comparaison.ecart / parSerie), reps, charge };
-}
-
-/** Trois séances de suite en baisse : ce n'est plus une mauvaise journée. */
-export function baisseInstallee(tonnagesRecents: readonly number[]): boolean {
-  if (tonnagesRecents.length < 4) return false;
-  const derniers = tonnagesRecents.slice(-4);
-  return derniers.every((t, i) => i === 0 || t < derniers[i - 1]);
 }
 
 // --- Mise en forme -----------------------------------------------------------

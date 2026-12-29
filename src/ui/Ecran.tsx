@@ -27,8 +27,8 @@ export function Ecran({ titre, surtitre, sous, action, onRetour, pied, children 
       <div class="ecran__defile">
         <header class="ecran__entete">
           {onRetour && (
-            <button type="button" class="ecran__retour pressable" onClick={onRetour}>
-              <Icone nom="chevron-gauche" taille={22} titre="Retour" />
+            <button type="button" class="ecran__retour pressable" onClick={onRetour} aria-label="Retour">
+              <Icone nom="chevron-gauche" taille={22} />
             </button>
           )}
 

@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { aujourdhui, modeleRegarde, proposition } from '../data/etat';
-import { enregistrerSeance, modeles } from '../data/magasin';
-import { enSecondes, formatCharge, produitTonnage } from '../data/metriques';
+import { enregistrerSeance, ligneNeuve, modeles } from '../data/magasin';
+import { douteuse, formatCharge, formatNombre, pasEffort, produitTonnage } from '../data/metriques';
 import { fiche, type SeanceFaite } from '../data/modele';
 import { exercicesConnus } from '../data/selection';
 import { historique } from '../data/magasin';
@@ -15,14 +15,16 @@ import './seance-proposee.css';
 
 interface Ligne { slug: string; series: string; reps: string; charge: string }
 
-const nombre = (s: string) => Number(s.replace(',', '.'));
+const nombre = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(',', '.')));
+/** Le cardio se tape en minutes. */
+const facteur = (slug: string) => (fiche(slug).type === 'distance_duree' ? 60 : 1);
 
 /** Noter une séance déjà faite : tout est prérempli, on corrige ce qui diffère. */
 export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: (s: SeanceFaite) => void }) {
   const depuis = (id: string | null): Ligne[] => {
     const m = modeles.value.find((x) => x.id === id);
     const p = m && proposition('prevue', m);
-    return (p?.lignes ?? []).map((l) => ({ slug: l.slug, series: String(l.series), reps: String(l.vise), charge: formatCharge(l.avant ?? l.charge) }));
+    return (p?.lignes ?? []).map((l) => ({ slug: l.slug, series: String(l.series), reps: formatCharge(l.vise / facteur(l.slug)), charge: l.avant ?? l.charge ? formatCharge(l.avant ?? l.charge) : '' }));
   };
 
   const [modeleId, setModeleId] = useState<string | null>(modeleRegarde.value?.id ?? null);
@@ -31,17 +33,22 @@ export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: 
   const [duree, setDuree] = useState('60');
   const [choix, setChoix] = useState(false);
   const [erreur, setErreur] = useState('');
+  const [fautif, setFautif] = useState<number | null>(null);
 
-  const maj = (i: number, modif: Partial<Ligne>) => { setErreur(''); setLignes(lignes.map((l, j) => (j === i ? { ...l, ...modif } : l))); };
+  const maj = (i: number, modif: Partial<Ligne>) => { setErreur(''); setFautif(null); setLignes(lignes.map((l, j) => (j === i ? { ...l, ...modif } : l))); };
 
   const enregistrer = async () => {
     if (!lignes.length) return setErreur('Ajoute au moins un exercice.');
-    for (const l of lignes) {
-      const nom = fiche(l.slug).nomFr;
-      const [s, r, c] = [nombre(l.series), nombre(l.reps), nombre(l.charge || '0')];
-      if (!Number.isInteger(s) || s < 1 || s > 20) return setErreur(`${nom} : entre 1 et 20 séries.`);
-      if (!Number.isInteger(r) || r < 1 || r > 999) return setErreur(`${nom} : vérifie les répétitions.`);
-      if (!Number.isFinite(c) || c < 0 || c > 999) return setErreur(`${nom} : vérifie la charge.`);
+    for (const [i, l] of lignes.entries()) {
+      const f = fiche(l.slug);
+      const [s, r, c] = [nombre(l.series), nombre(l.reps) * facteur(l.slug), nombre(l.charge)];
+      const non = (texte: string) => { setFautif(i); setErreur(`${f.nomFr} : ${texte}`); };
+      if (!Number.isInteger(s) || s < 1 || s > 20) return non('entre 1 et 20 séries.');
+      if (!Number.isInteger(r) || r < 1 || douteuse(f.type, r, 0)) return non(pasEffort(f.type) > 1 ? 'vérifie la durée.' : 'vérifie les répétitions.');
+      if (!produitTonnage(f.type)) continue;
+      if (!Number.isFinite(c) && !f.leste) return non('il manque la charge.');
+      if (c === 0 && !f.leste) return non('une charge de 0 kg fausserait la suite. Retire l’exercice, ou mets la vraie charge.');
+      if (c < 0 || douteuse(f.type, r, c || 0)) return non('vérifie la charge.');
     }
     const min = nombre(duree);
     if (!Number.isFinite(min) || min < 1 || min > 600) return setErreur('La durée doit être entre 1 et 600 minutes.');
@@ -51,11 +58,13 @@ export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: 
     const date = jour === aujourdhui.value ? Date.now() : midi(jour) + 6 * 3_600_000;
     const s: SeanceFaite = {
       id: `s${Date.now()}`, modeleId, nom: modeles.value.find((m) => m.id === modeleId)?.nom ?? 'Séance libre', date, dureeSec: Math.round(min * 60),
-      exercices: lignes.map((l) => ({ slug: l.slug, series: Array.from({ length: nombre(l.series) }, () => ({ reps: nombre(l.reps), charge: produitTonnage(fiche(l.slug).type) ? nombre(l.charge || '0') : 0, echauffement: false, faite: true })) })),
+      exercices: lignes.map((l) => ({ slug: l.slug, series: Array.from({ length: nombre(l.series) }, () => ({ reps: nombre(l.reps) * facteur(l.slug), charge: produitTonnage(fiche(l.slug).type) ? nombre(l.charge || '0') : 0, echauffement: false, faite: true })) })),
     };
     await enregistrerSeance(s);
     onFait(s);
   };
+
+  const total = lignes.reduce((t, l) => t + (produitTonnage(fiche(l.slug).type) ? (nombre(l.series) * nombre(l.reps) * nombre(l.charge || '0')) || 0 : 0), 0);
 
   return (
     <Ecran
@@ -65,7 +74,7 @@ export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: 
       pied={
         <div class="pile">
           {erreur && <p class="erreur" role="alert">{erreur}</p>}
-          <button type="button" class="bouton bouton--vert bouton--plein" onClick={() => void enregistrer()}>Enregistrer la séance</button>
+          <button type="button" class="bouton bouton--vert bouton--plein" onClick={() => void enregistrer()}>Enregistrer{total > 0 && `, ${formatNombre(total)} kg`}</button>
         </div>
       }
     >
@@ -99,7 +108,7 @@ export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: 
               </label>
             );
             return (
-              <div key={`${l.slug}-${i}`} class="apres__exo">
+              <div key={`${l.slug}-${i}`} class="apres__exo" data-fautif={fautif === i ? 'true' : undefined}>
                 <div class="apres__tete">
                   <Illustration slug={l.slug} nom={f.nomFr} taille={32} />
                   <span>{f.nomFr}</span>
@@ -109,8 +118,8 @@ export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: 
                 </div>
                 <div class={produitTonnage(f.type) ? 'trio' : 'duo'}>
                   {champ('series', 'Séries')}
-                  {champ('reps', enSecondes(f.type) ? 'Secondes' : 'Répétitions')}
-                  {produitTonnage(f.type) && champ('charge', 'Charge, kg')}
+                  {champ('reps', f.type === 'distance_duree' ? 'Minutes' : f.type === 'duree' ? 'Secondes' : 'Répétitions')}
+                  {produitTonnage(f.type) && champ('charge', f.leste ? 'Lest, kg' : 'Charge, kg')}
                 </div>
               </div>
             );
@@ -125,7 +134,7 @@ export function ApresCoup({ onRetour, onFait }: { onRetour: () => void; onFait: 
         <ChoixExercice
           dejaLa={lignes.map((l) => l.slug)}
           connus={exercicesConnus(historique.value, modeles.value)}
-          onChoisir={(f) => { setLignes([...lignes, { slug: f.slug, series: '3', reps: '10', charge: '0' }]); setChoix(false); }}
+          onChoisir={(f) => { setLignes([...lignes, { slug: f.slug, series: String(ligneNeuve(f.slug).series), reps: formatCharge(ligneNeuve(f.slug).reps[0] / facteur(f.slug)), charge: '' }]); setChoix(false); }}
           onFermer={() => setChoix(false)}
         />
       )}

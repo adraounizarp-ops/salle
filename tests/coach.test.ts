@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { bilan, bloque, choisirModele, effets, progresser, proposer } from '../src/data/coach';
+import { bilan, bloque, choisirModele, effets, progresser, proposer, repli } from '../src/data/coach';
 import { MODELES_DE_DEPART } from '../src/data/demarrage';
 import { programme, slugsDuProgramme } from '../src/data/programme';
 import { EXERCICES, type LigneModele, type SeanceFaite } from '../src/data/modele';
-import { PROFIL_PAR_DEFAUT, decaler } from '../src/data/suivi';
+import { PROFIL_PAR_DEFAUT, decaler, joursEntre } from '../src/data/suivi';
 
 const M = Date.now();
 const J = 86_400_000;
@@ -51,8 +51,28 @@ describe('séance proposée', () => {
     const legere = proposer(push, h, 'legere', null, M);
     expect(courte.lignes).toHaveLength(3);
     expect(courte.minutes).toBeLessThan(prevue.minutes);
-    expect(legere.lignes[0]).toMatchObject({ charge: 70, series: 3 });
+    expect(legere.lignes[0]).toMatchObject({ charge: 72.5, series: 3 });
     expect(prevue.tonnage).toBeGreaterThan(legere.tonnage);
+  });
+});
+
+describe('ce que le contrôle a trouvé', () => {
+  const ligne = { slug: 'bench-press', series: 3, reps: [8, 12] as [number, number], charge: 0, reposSec: 120 };
+  it('la cible ne passe jamais sous ce qui a déjà été fait', () => {
+    const l = progresser(ligne, [s(3, 80, [12, 12, 10])]);
+    expect(l.series * l.vise).toBeGreaterThanOrEqual(34);
+  });
+  it('repartir plus léger est toujours vraiment plus léger', () => {
+    for (const c of [2.5, 5, 10, 32.5, 90, 112.5]) for (const slug of ['bench-press', 'lateral-raise', 'squat']) {
+      const x = repli(slug, c);
+      if (x !== null) expect(x).toBeLessThan(c);
+    }
+    expect(repli('lateral-raise', 2)).toBeNull();
+  });
+  it('hier soir est « hier », pas « aujourd’hui »', () => {
+    const hier = new Date(2026, 11, 28, 19, 30).getTime(), matin = new Date(2026, 11, 29, 3, 30).getTime();
+    expect(joursEntre(hier, matin)).toBe(1);
+    expect(joursEntre(new Date(2026, 2, 28, 23).getTime(), new Date(2026, 2, 29, 23).getTime())).toBe(1);
   });
 });
 

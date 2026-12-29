@@ -4,6 +4,7 @@ import {
   grilleDuMois,
   nomJourCourt,
   nomMois,
+  nomMoisCourt,
   seriesSeance,
   tonnageSeance,
 } from '../data/selection';
@@ -82,7 +83,7 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
         <BandeH class="bandeau-mois" aLaFin>
           {bandeau.map((g) => (
             <div key={`${g.annee}-${g.mois}`} class="bandeau-mois__case">
-              <p class="etiquette">{nomMois(g.mois).slice(0, 4)}</p>
+              <p class="etiquette">{nomMoisCourt(g.mois)}</p>
               <GrilleMois compact cases={grilleDuMois(historique, g.annee, g.mois)} />
               <p class="bandeau-mois__compte donnee">{g.seances.length}</p>
             </div>

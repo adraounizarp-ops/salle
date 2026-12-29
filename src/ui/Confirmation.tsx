@@ -9,6 +9,8 @@ interface Props {
   /** Le libellé du bouton qui détruit. Jamais « OK ». */
   action: string;
   icone?: NomIcone;
+  /** Rien n'est détruit : le bouton reste neutre, le corail garde son sens. */
+  neutre?: boolean;
   onConfirmer: () => void;
   onFermer: () => void;
 }
@@ -24,7 +26,7 @@ interface Props {
  * Elle est aussi plus juste : le bouton nomme ce qu'il fait au lieu de dire
  * « OK », et la feuille tient dans la direction visuelle de l'app.
  */
-export function Confirmation({ titre, texte, action, icone, onConfirmer, onFermer }: Props) {
+export function Confirmation({ titre, texte, action, icone, neutre, onConfirmer, onFermer }: Props) {
   return (
     <Feuille
       titre={titre}
@@ -32,7 +34,7 @@ export function Confirmation({ titre, texte, action, icone, onConfirmer, onFerme
       haute
       pied={
         <>
-          <button type="button" class="bouton bouton--corail bouton--plein" onClick={onConfirmer}>
+          <button type="button" class={`bouton bouton--${neutre ? 'vert' : 'corail'} bouton--plein`} onClick={onConfirmer}>
             {icone && <Icone nom={icone} taille={16} />}
             {action}
           </button>

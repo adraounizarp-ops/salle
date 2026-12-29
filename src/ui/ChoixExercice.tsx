@@ -9,7 +9,20 @@ const sansAccents = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+
+/** Les mots qu'on dit en salle, et ceux du catalogue. */
+const SYNONYMES: Record<string, string> = { planche: 'gainage plank', abdos: 'abdominaux crunch', abdo: 'abdominaux crunch', pecs: 'pectoraux', pec: 'pectoraux', dc: 'developpe couche', sdt: 'souleve de terre', biceps: 'biceps curl', velo: 'velo bike cycling', course: 'course run tapis', tapis: 'tapis treadmill course' };
+
+const textes = new Map(EXERCICES.map((e) => [e.slug, ` ${sansAccents(`${e.nomFr} ${e.nomEn} ${e.muscle} ${e.materiel} ${GROUPES.find((g) => g.id === e.groupe)?.nom ?? ''}`)}`]));
+
+/** Chaque mot tapé doit commencer un mot de l'exercice : « dev couche halt » trouve le développé couché haltères. */
+const contient = (slug: string, mots: string[]) => {
+  const t = textes.get(slug)!;
+  return mots.every((m) => t.includes(` ${m}`) || (m.length > 3 && t.includes(m)) || (SYNONYMES[m] ?? '').split(' ').some((s) => s && t.includes(` ${s}`)));
+};
 
 /** Au-delà, la liste ne sert plus à rien : on affine la recherche. */
 const PLAFOND = 80;
@@ -21,6 +34,8 @@ interface Props {
   connus?: string[];
   onChoisir: (f: FicheExercice) => void;
   onFermer: () => void;
+  /** Texte du bouton de sortie, quand on en choisit plusieurs d'affilée. */
+  fermer?: string;
 }
 
 /**
@@ -34,7 +49,7 @@ interface Props {
  * et le matériel : l'exercice vu sur une vidéo en anglais se retrouve sans
  * traduire, et « poulie » ramène tout ce qui s'y accroche.
  */
-export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer }: Props) {
+export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer, fermer = 'Fermer' }: Props) {
   const [texte, setTexte] = useState('');
   const [groupe, setGroupe] = useState<string | null>(null);
 
@@ -45,7 +60,7 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer }:
     () => (e: FicheExercice) => {
       if (groupe && e.groupe !== groupe) return false;
       if (!q) return true;
-      return sansAccents(`${e.nomFr} ${e.nomEn} ${e.muscle} ${e.materiel}`).includes(q);
+      return contient(e.slug, q.split(' '));
     },
     [q, groupe],
   );
@@ -73,7 +88,7 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer }:
           <span class="choix__nommage">
             <span class="choix__nom">{e.nomFr}</span>
             <span class="choix__sous">
-              {e.nomEn} · {e.muscle} · {e.materiel}
+              {[...new Set([e.muscle, e.materiel])].join(', ')}
             </span>
           </span>
           <span class="choix__marque" data-deja={deja}>
@@ -100,7 +115,7 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer }:
             autoFocus
           />
           <button type="button" class="choix__fermer" onClick={onFermer}>
-            Fermer
+            {fermer}
           </button>
         </div>
 
@@ -138,7 +153,7 @@ export function ChoixExercice({ dejaLa = [], connus = [], onChoisir, onFermer }:
         {repertoire.length === 0 && resultats.length === 0 && (
           <li class="choix__vide">
             <p class="vide__titre">Aucun exercice</p>
-            <p class="vide__texte">Essaie un autre mot, ou retire le filtre de muscle.</p>
+            <p class="vide__texte">{groupe ? 'Retire le filtre de muscle, ou essaie un autre mot.' : 'Essaie un mot plus court, ou choisis un muscle au-dessus.'}</p>
           </li>
         )}
       </ul>

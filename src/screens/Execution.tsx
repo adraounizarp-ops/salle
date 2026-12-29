@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useEcranAllume } from '../app/ecranAllume';
 import { reveillerLeSon } from '../app/son';
 import { cran } from '../data/coach';
 import { resumerChargement } from '../data/disques';
-import { enSecondes, formatCharge, formatDuree, formatNombre, pluriel, produitTonnage, tonnageExercice, type Serie } from '../data/metriques';
-import { ajouterExercice } from '../data/magasin';
+import { decrireSerie, douteuse, enSecondes, formatCharge, formatDuree, formatNombre, nomRessenti, pasEffort, pluriel, produitTonnage, tonnageExercice, type Serie } from '../data/metriques';
+import { ajouterExercice, reglages } from '../data/magasin';
 import { fiche, type SeanceEnCours } from '../data/modele';
+import { annoncer } from '../ui/Annonce';
 import { BandeH } from '../ui/BandeH';
 import { BarreChargee } from '../ui/BarreChargee';
 import { ChoixExercice } from '../ui/ChoixExercice';
@@ -39,12 +40,19 @@ interface Props {
 }
 
 export function Execution({ seance, connus, onChangement, onQuitter, onAbandonner, onTerminer, avecSon }: Props) {
-  const [iExo, setIExo] = useState(() => Math.max(0, seance.exercices.findIndex((e) => e.series.some((s) => !s.faite))));
+  const [iExo, setIExo] = useState(() => {
+    const garde = seance.exo ?? -1;
+    return seance.exercices[garde] ? garde : Math.max(0, seance.exercices.findIndex((e) => e.series.some((s) => !s.faite)));
+  });
   /** Série rouverte pour correction ; sinon on est sur la première non faite. */
   const [reprise, setReprise] = useState<number | null>(null);
   const [pave, setPave] = useState<Champ | null>(null);
   const [brouillon, setBrouillon] = useState<string | null>(null);
-  const [repos, setRepos] = useState<{ total: number; prochaine: string; vers: number } | null>(null);
+  /** La valeur d'avant la frappe : effacer puis fermer ne doit pas laisser un zéro. */
+  const [avantPave, setAvantPave] = useState(0);
+  const [reposReduit, setReposReduit] = useState(false);
+  /** Ressenti en attente quand la valeur paraît impossible. */
+  const [doute, setDoute] = useState<number | null>(null);
   const [bilan, setBilan] = useState(false);
   const [options, setOptions] = useState(false);
   const [choix, setChoix] = useState<'ajouter' | 'remplacer' | null>(seance.exercices.length === 0 ? 'ajouter' : null);
@@ -60,12 +68,14 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
     return () => clearInterval(t);
   }, [seance.debut]);
 
-  const finRepos = useCallback(() => {
-    setRepos((r) => {
-      if (r) setIExo(r.vers);
-      return null;
-    });
-  }, []);
+  const repos = seance.repos;
+  const finRepos = () => {
+    if (!repos) return;
+    // En pleine correction, on ne change pas d'exercice sous le doigt.
+    if (reprise === null) setIExo(repos.vers);
+    setReposReduit(false);
+    onChangement({ ...seance, repos: undefined, exo: reprise === null ? repos.vers : iExo });
+  };
 
   const exo = seance.exercices[iExo];
   const f = exo ? fiche(exo.slug) : null;
@@ -78,6 +88,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
     .map((e) => ({ id: e.slug, libelle: fiche(e.slug).nomFr, tonnage: tonnageExercice(e.series, fiche(e.slug).type, true) }))
     .filter((t) => t.tonnage > 0);
   const tonnage = troncons.reduce((t, x) => t + x.tonnage, 0);
+  const prevu = seance.exercices.reduce((t, e) => t + tonnageExercice(e.series, fiche(e.slug).type), 0);
   const faites = seance.exercices.reduce((n, e) => n + e.series.filter((s) => s.faite).length, 0);
   const enAttente = seance.exercices.reduce((n, e) => n + e.series.filter((s) => !s.faite).length, 0);
 
@@ -89,21 +100,28 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
     if (!exo) return;
     ecrireSeries(exo.series.map((s, j) => {
       if (j === iSerie) return { ...s, ...modif };
-      return reprise === null && modif.charge !== undefined && j > iSerie && !s.faite && !s.echauffement ? { ...s, charge: modif.charge } : s;
+      return modif.charge !== undefined && j > iSerie && !s.faite && !s.echauffement ? { ...s, charge: modif.charge } : s;
     }));
   };
 
-  const pas = pave === 'charge' && exo ? cran(exo.slug) || 2.5 : 1;
+  // Le cardio se lit en minutes, se garde en secondes.
+  const facteur = f?.type === 'distance_duree' ? 60 : 1;
+  const pasReps = f ? pasEffort(f.type) : 1;
+  const pas = pave === 'charge' && exo ? cran(exo.slug) || 2.5 : pasReps / facteur;
   const pasCharge = exo ? cran(exo.slug) || 2.5 : 2.5;
   const bouger = (champ: Champ, delta: number) => {
     if (!active) return;
     setBrouillon(null);
-    majActive({ [champ]: Math.max(champ === 'reps' ? 1 : 0, Math.round((active[champ] + delta) * 100) / 100) });
+    const p = Math.abs(delta);
+    // Le bouton va au cran suivant : de 32,5 à 34 avec des haltères de 2 en 2, pas à 34,5.
+    const cranVoisin = delta > 0 ? (Math.floor(active[champ] / p + 1e-6) + 1) * p : (Math.ceil(active[champ] / p - 1e-6) - 1) * p;
+    majActive({ [champ]: Math.max(0, Math.round(cranVoisin * 100) / 100) });
   };
 
   const touche = (t: string) => {
     if (!active || !pave) return;
-    if (t === '+' || t === '-') return bouger(pave, t === '+' ? pas : -pas);
+    const unPas = pave === 'reps' ? pasReps : pas;
+    if (t === '+' || t === '-') return bouger(pave, t === '+' ? unPas : -unPas);
     if (t === 'idem') {
       const avant = exo.series[iSerie - 1];
       setBrouillon(null);
@@ -111,24 +129,23 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
       return;
     }
     if (t === ',' && (pave === 'reps' || (brouillon ?? '').includes(','))) return;
-    const long = t === 'effacer' ? (brouillon ?? formatCharge(active[pave])).slice(0, -1) : ((brouillon ?? '') + t).slice(0, 5);
+    const affiche = formatCharge(pave === 'reps' ? active.reps / facteur : active.charge);
+    const long = (t === 'effacer' ? (brouillon ?? affiche).slice(0, -1) : ((brouillon ?? '') + t).slice(0, 5)).replace(/^0+(?=\d)/, '');
     setBrouillon(long);
     const n = Number(long.replace(',', '.')) || 0;
-    majActive({ [pave]: pave === 'reps' ? Math.min(999, Math.round(n)) : Math.min(999, n) });
+    majActive({ [pave]: pave === 'reps' ? Math.min(999, Math.round(n)) * facteur : Math.min(999, n) });
   };
   const ouvrirPave = (c: Champ) => {
+    // Tout effacé puis fermé : on n'a rien voulu écrire.
+    if (pave && brouillon === '') majActive({ [pave]: avantPave });
+    if (active) setAvantPave(active[c]);
     setPave(pave === c ? null : c);
     setBrouillon(null);
   };
 
-  const decrire = (s: Serie, slug: string) => {
-    const x = fiche(slug);
-    if (enSecondes(x.type)) return `${s.reps} s`;
-    if (x.type !== 'charge_reps') return `${s.reps} reps`;
-    return s.charge > 0 ? `${s.reps} × ${formatCharge(s.charge)} kg` : `${s.reps} reps`;
-  };
+  const decrire = (s: Serie, slug: string) => decrireSerie(s, fiche(slug).type);
 
-  const valider = (rpe: number) => {
+  const valider = (rpe: number, sur = false) => {
     if (!active || !exo || !f) return;
     // Première fois : l'app ne connaît pas la charge, il faut la dire avant de noter.
     if (enCharge && !f.leste && active.charge === 0) {
@@ -136,34 +153,42 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
       setBrouillon('');
       return;
     }
+    if (!sur && douteuse(f.type, active.reps, active.charge)) return setDoute(rpe);
     // Le contexte audio ne peut naître que d'un geste : celui-ci précède toujours le repos.
     if (avecSon) reveillerLeSon();
     setPave(null);
     setBrouillon(null);
     const suite = exo.series.map((s, j) => {
-      if (j === iSerie) return { ...s, reps: Math.max(1, s.reps), rpe, faite: true };
+      if (j === iSerie) return { ...s, rpe, faite: true };
       return s;
     });
-    ecrireSeries(suite, { derniereSerie: Date.now() });
     if (reprise !== null) {
+      ecrireSeries(suite);
       setReprise(null);
+      setReposReduit(false);
       return;
     }
 
+    const noter = (prochaine: string | null, vers: number) => {
+      const total = seance.reposParExercice[exo.slug] ?? 120;
+      const maintenant = Date.now();
+      ecrireSeries(suite, { derniereSerie: maintenant, exo: vers, repos: prochaine === null ? undefined : { fin: maintenant + total * 1000, total, prochaine, vers } });
+      setReposReduit(false);
+    };
     const j = suite.findIndex((s) => !s.faite);
-    if (j >= 0) {
-      setRepos({ total: seance.reposParExercice[exo.slug] ?? 120, prochaine: `Série ${j + 1}, ${decrire(suite[j], exo.slug)}`, vers: iExo });
-      return;
-    }
+    if (j >= 0) return noter(`Série ${j + 1}, ${decrire(suite[j], exo.slug)}`, iExo);
     // L'exercice est fini : on file au premier qui ne l'est pas, dans l'ordre puis depuis le début.
     const reste = seance.exercices.map((e, i) => ({ e, i })).filter(({ e, i }) => i !== iExo && e.series.some((s) => !s.faite));
     const suivant = reste.find(({ i }) => i > iExo) ?? reste[0];
-    if (suivant) setRepos({ total: seance.reposParExercice[exo.slug] ?? 120, prochaine: `${fiche(suivant.e.slug).nomFr}, ${decrire(suivant.e.series.find((s) => !s.faite)!, suivant.e.slug)}`, vers: suivant.i });
-    else setBilan(true);
+    if (suivant) return noter(`${fiche(suivant.e.slug).nomFr}, ${decrire(suivant.e.series.find((s) => !s.faite)!, suivant.e.slug)}`, suivant.i);
+    noter(null, iExo);
+    setBilan(true);
   };
 
-  const choisirExo = (i: number) => {
+  /** `base` : la séance telle qu'on vient de la modifier, pour ne pas réécrire l'ancienne par-dessus. */
+  const choisirExo = (i: number, base = seance) => {
     setIExo(i);
+    onChangement({ ...base, exo: i });
     setReprise(null);
     setPave(null);
     setBrouillon(null);
@@ -171,18 +196,25 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
 
   const retirer = () => {
     const exercices = seance.exercices.filter((_, i) => i !== iExo);
-    onChangement({ ...seance, exercices });
-    choisirExo(Math.max(0, Math.min(iExo, exercices.length - 1)));
+    const avant = seance;
+    choisirExo(Math.max(0, Math.min(iExo, exercices.length - 1)), { ...seance, exercices, repos: undefined });
     setOptions(false);
+    if (f) annoncer(`${f.nomFr} retiré`, () => choisirExo(iExo, avant));
   };
 
   const surChoix = (slug: string) => {
     if (choix === 'remplacer' && exo) {
-      onChangement(ajouterExercice({ ...seance, exercices: seance.exercices.filter((_, i) => i !== iExo) }, slug, iExo));
-      choisirExo(iExo);
+      // Ce qui est fait est fait : l'exercice remplacé garde ses séries, le nouveau prend celles qui restent.
+      const faitesIci = exo.series.filter((s) => s.faite);
+      const restantes = exo.series.length - faitesIci.length;
+      const garde = seance.exercices.flatMap((e, i) => (i !== iExo ? [e] : faitesIci.length ? [{ ...e, series: faitesIci }] : []));
+      const place = iExo + (faitesIci.length ? 1 : 0);
+      const s = ajouterExercice({ ...seance, exercices: garde, repos: undefined }, slug, place);
+      const nouveau = s.exercices[place];
+      if (faitesIci.length && restantes > 0) s.exercices[place] = { ...nouveau, series: Array.from({ length: restantes }, () => ({ ...nouveau.series[0] })) };
+      choisirExo(place, s);
     } else {
-      onChangement(ajouterExercice(seance, slug));
-      choisirExo(seance.exercices.length);
+      choisirExo(seance.exercices.length, ajouterExercice(seance, slug));
     }
     setChoix(null);
   };
@@ -202,9 +234,9 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
             Terminer
           </button>
         </div>
-        <BarreChargee troncons={troncons} reference={seance.referenceSeance} taille="rail" />
+        <BarreChargee troncons={troncons} reference={seance.referenceSeance} echelle={Math.max(prevu, tonnage, seance.referenceSeance * 1.02) || 1} taille="rail" />
         <p class="exec__compte donnee">
-          {formatNombre(tonnage)} kg soulevés
+          {formatNombre(tonnage)} kg sur {formatNombre(prevu)} prévus
           {seance.referenceSeance > 0 && `, ${formatNombre(seance.referenceSeance)} la dernière fois`}
         </p>
       </header>
@@ -215,6 +247,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
           return (
             <button key={`${e.slug}-${i}`} type="button" class="rail__pastille" data-actif={i === iExo} data-fini={fini} onClick={() => choisirExo(i)} aria-current={i === iExo ? 'true' : undefined} aria-label={fiche(e.slug).nomFr}>
               <Illustration slug={e.slug} nom={fiche(e.slug).nomFr} taille={28} />
+              {!fini && e.series.some((s) => s.faite) && <span class="rail__part" style={{ width: `${(e.series.filter((s) => s.faite).length / e.series.length) * 100}%` }} aria-hidden="true" />}
               {fini && (
                 <span class="rail__coche">
                   <Icone nom="coche" taille={11} />
@@ -228,7 +261,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
         </button>
       </BandeH>
 
-      <main class="exec__corps">
+      <main class="exec__corps" data-pave={pave ? 'true' : undefined}>
+        {repos && reposReduit && <Repos {...repos} reduit avecSon={avecSon} onReduire={(x) => { setReposReduit(x); if (!x) setReprise(null); }} onProlonger={(fin) => onChangement({ ...seance, repos: { ...repos, fin } })} onFini={finRepos} />}
         {!exo || !f ? (
           <div class="exec__vide">
             <p>Choisis ton premier exercice. Les suivants s'ajoutent en route.</p>
@@ -261,7 +295,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                     aria-label={s.faite ? `Corriger la série ${j + 1} : ${decrire(s, exo.slug)}` : `Série ${j + 1}`}
                   >
                     <span class="serie__rang">{s.echauffement ? 'Échauff.' : `Série ${exo.series.slice(0, j + 1).filter((x) => !x.echauffement).length}`}</span>
-                    <span class="serie__valeur donnee">{s.faite || j === iSerie ? decrire(s, exo.slug).replace(' kg', '') : 'à faire'}</span>
+                    <span class="serie__valeur donnee">{s.faite || j === iSerie ? decrire(s, exo.slug).replace(/\skg$/, '') : 'à faire'}</span>
                   </button>
                 </li>
               ))}
@@ -272,7 +306,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                 {enCharge && (
                   <Valeur
                     valeur={pave === 'charge' && brouillon !== null ? brouillon || '0' : formatCharge(active.charge)}
-                    unite={f.leste ? 'kg de lest' : 'kg'}
+                    unite={f.leste ? 'kg de lest' : f.materiel === 'Haltères' ? 'kg, un haltère' : 'kg'}
                     choisi={pave === 'charge'}
                     pas={pasCharge}
                     nom="la charge"
@@ -282,16 +316,16 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
                   />
                 )}
                 <Valeur
-                  valeur={pave === 'reps' && brouillon !== null ? brouillon || '0' : String(active.reps)}
-                  unite={enSecondes(f.type) ? 'secondes' : pluriel(active.reps, 'répétition')}
+                  valeur={pave === 'reps' && brouillon !== null ? brouillon || '0' : formatCharge(active.reps / facteur)}
+                  unite={facteur === 60 ? pluriel(active.reps / 60, 'minute') : enSecondes(f.type) ? 'secondes' : pluriel(active.reps, 'répétition')}
                   choisi={pave === 'reps'}
-                  pas={1}
-                  nom="les répétitions"
-                  onMoins={() => bouger('reps', -1)}
-                  onPlus={() => bouger('reps', 1)}
+                  pas={pasReps / facteur}
+                  nom={enSecondes(f.type) ? 'la durée' : 'les répétitions'}
+                  onMoins={() => bouger('reps', -pasReps)}
+                  onPlus={() => bouger('reps', pasReps)}
                   onOuvrir={() => ouvrirPave('reps')}
                 />
-                {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge)}</p>}
+                {f.materiel === 'Barre' && active.charge > 0 && <p class="saisie__aide">{resumerChargement(active.charge, reglages.value.barre, reglages.value.disques.length ? reglages.value.disques : undefined)}</p>}
                 {enCharge && !f.leste && active.charge === 0 && <p class="saisie__aide">Mets la charge que tu prends. Je proposerai la suivante.</p>}
                 {plusLourd && <p class="saisie__aide">Plus lourd que la dernière fois : une ou deux répétitions de moins, c'est normal.</p>}
               </div>
@@ -319,12 +353,12 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
 
       {active && !pave && (
         <div class="ressenti">
-          <p class="ressenti__titre">{reprise !== null ? `Corriger la série ${iSerie + 1}` : `Série ${iSerie + 1} finie ? Dis comment c'était`}</p>
+          <p class="ressenti__titre">{reprise !== null ? `Corriger la série ${iSerie + 1}, puis confirme ton ressenti` : `Série ${iSerie + 1} finie ? Dis comment c'était`}</p>
           <div class="ressenti__choix">
             {RESSENTIS.map((r) => (
-              <button key={r.nom} type="button" class="ressenti__bouton" data-appuye={r.nom === 'Juste'} onClick={() => valider(r.rpe)}>
+              <button key={r.nom} type="button" class="ressenti__bouton" data-appuye={r.nom === (reprise !== null ? nomRessenti(active.rpe) || 'Juste' : 'Juste')} onClick={() => valider(r.rpe)}>
                 <span class="ressenti__nom">{r.nom}</span>
-                <span class="ressenti__aide">{r.aide}</span>
+                {f && !enSecondes(f.type) && <span class="ressenti__aide">{r.aide}</span>}
               </button>
             ))}
           </div>
@@ -342,6 +376,11 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
             <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const d = exo.series[exo.series.length - 1] ?? { reps: 10, charge: 0 }; ecrireSeries([...exo.series, { reps: d.reps, charge: d.charge, echauffement: false, faite: false }]); setOptions(false); }}>
               Ajouter une série
             </button>
+            {enCharge && iLibre >= 0 && (
+              <button type="button" class="bouton bouton--fantome bouton--plein" onClick={() => { const p = cran(exo.slug) || 2.5; const s = [...exo.series]; s.splice(iLibre, 0, { reps: 10, charge: Math.round((exo.series[iLibre].charge * 0.5) / p) * p, echauffement: true, faite: false }); ecrireSeries(s); setOptions(false); }}>
+                Ajouter un échauffement
+              </button>
+            )}
             <button type="button" class="bouton bouton--fantome bouton--plein" disabled={exo.series.length < 2 || iLibre < 0} onClick={() => { ecrireSeries(exo.series.filter((_, j) => j !== exo.series.length - 1)); setOptions(false); }}>
               Enlever la dernière série
             </button>
@@ -349,7 +388,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
               Remplacer l'exercice
             </button>
             <button type="button" class="bouton bouton--corail bouton--plein" onClick={retirer}>
-              {exo.series.some((s) => s.faite) ? 'Retirer, séries faites comprises' : "Retirer l'exercice"}
+              {exo.series.some((s) => s.faite) ? 'Retirer, avec ses séries faites' : "Retirer l'exercice"}
             </button>
           </div>
         </Feuille>
@@ -367,7 +406,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
               <button type="button" class="bouton bouton--vert bouton--plein" disabled={faites === 0} onClick={() => onTerminer(note)}>
                 Enregistrer la séance
               </button>
-              <button type="button" class="bouton bouton--corail bouton--plein" onClick={() => setAAbandonner(true)}>
+              <button type="button" class="bouton bouton--corail bouton--plein" onClick={() => (faites === 0 ? onAbandonner() : setAAbandonner(true))}>
                 Abandonner sans enregistrer
               </button>
             </>
@@ -392,14 +431,39 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
       {aAbandonner && (
         <Confirmation
           titre="Abandonner cette séance ?"
-          texte={faites === 0 ? "Aucune série n'est validée : tu ne perds rien." : `${faites} ${pluriel(faites, 'série faite sera perdue', 'séries faites seront perdues')}. La séance n'ira pas dans l'historique.`}
+          texte={`${faites} ${pluriel(faites, 'série faite sera perdue', 'séries faites seront perdues')}. La séance n'ira pas dans l'historique.`}
           action="Abandonner la séance"
           onConfirmer={onAbandonner}
           onFermer={() => setAAbandonner(false)}
         />
       )}
 
-      {repos && <Repos key={faites} total={repos.total} prochaine={repos.prochaine} avecSon={avecSon} onFini={finRepos} />}
+      {doute !== null && active && f && (
+        <Confirmation
+          titre={`${decrire(active, exo!.slug)}, vraiment ?`}
+          texte="C'est bien plus que d'habitude. Un chiffre de trop fausserait tes records et tes prochaines charges."
+          action="Oui, c'est juste"
+          neutre
+          onConfirmer={() => { const x = doute; setDoute(null); valider(x, true); }}
+          onFermer={() => setDoute(null)}
+        />
+      )}
+
+      {repos && !reposReduit && (
+        <Repos
+          {...repos}
+          reduit={false}
+          avecSon={avecSon}
+          onReduire={() => {
+            // La dernière série validée, sur l'exercice qu'on a encore sous les yeux.
+            const j = exo ? exo.series.map((s) => s.faite).lastIndexOf(true) : -1;
+            setReposReduit(true);
+            if (j >= 0) setReprise(j);
+          }}
+          onProlonger={(fin) => onChangement({ ...seance, repos: { ...repos, fin } })}
+          onFini={finRepos}
+        />
+      )}
     </div>
   );
 }

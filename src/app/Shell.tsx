@@ -320,7 +320,7 @@ export function Shell() {
     <div class="shell" data-plein={pleinEcran ? 'true' : undefined}>
       <div class="shell__ecran">{ecran()}</div>
 
-      {!sansOnglets && <Onglets actif={ongletDe(route)} onOnglet={allerOnglet} />}
+      {!sansOnglets && <Onglets actif={vientDeFinir.value && route === `/historique/${vientDeFinir.value}` ? '/seance' : ongletDe(route)} onOnglet={allerOnglet} />}
       <Annonce />
       {aRemplacer && (
         <Confirmation

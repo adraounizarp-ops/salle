@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
-import { comparer, formatCharge, formatNombre, pluriel, produitTonnage } from '../data/metriques';
+import { proposition } from '../data/etat';
+import { effort, enSecondes, formatCharge, formatNombre, pluriel, produitTonnage } from '../data/metriques';
 import { fiche, type Modele, type SeanceFaite } from '../data/modele';
 import { derniereDe, ilYA, nombreDe, serieTonnage, tonnageSeance } from '../data/selection';
 import { Courbe } from '../charts/Courbe';
@@ -40,16 +41,8 @@ export function SeanceDetail({
   const fois = nombreDe(historique, modele.id);
   const tonnages = serieTonnage(historique, modele.id);
 
-  const tonnageVise = modele.lignes.reduce(
-    (t, l) => t + (produitTonnage(fiche(l.slug).type) ? l.series * l.reps[1] * l.charge : 0),
-    0,
-  );
-
-  // La même mise en garde que dans l'éditeur : une séance dont le programme
-  // est passé sous la dernière exécution doit se voir ici aussi, sinon on la
-  // lance sans savoir qu'on part perdant.
-  const reference = derniere ? tonnageSeance(derniere) : 0;
-  const comparaison = comparer(tonnageVise, reference);
+  // Ce que « Commencer » va lancer : les charges du coach, pas celles notées à la création.
+  const p = proposition('prevue', modele);
 
   const dureeMoy = fois
     ? Math.round(
@@ -59,7 +52,6 @@ export function SeanceDetail({
 
   return (
     <Ecran
-      surtitre="Séance"
       titre={modele.nom}
       onRetour={onRetour}
       action={
@@ -80,48 +72,38 @@ export function SeanceDetail({
             Modifier
           </button>
           <button type="button" class="bouton bouton--vert bouton--plein" onClick={onDemarrer}>
-            <Icone nom="lecture" taille={16} pleine />
-            Démarrer
+            Commencer
           </button>
         </div>
       }
     >
-      <ul class="stats">
+      {fois > 0 && derniere && <ul class="stats">
         <li class="stats__case">
           <span class="stats__valeur donnee">{fois}</span>
           <span class="stats__nom">{pluriel(fois, 'fois réalisée', 'fois réalisées')}</span>
         </li>
         <li class="stats__case">
-          <span class="stats__valeur donnee">{derniere ? formatNombre(tonnageSeance(derniere)) : '—'}</span>
+          <span class="stats__valeur donnee">{formatNombre(tonnageSeance(derniere))}</span>
           <span class="stats__nom">kg la dernière fois</span>
         </li>
         <li class="stats__case">
-          <span class="stats__valeur donnee">{dureeMoy || '—'}</span>
+          <span class="stats__valeur donnee">{dureeMoy}</span>
           <span class="stats__nom">min en moyenne</span>
         </li>
-      </ul>
+      </ul>}
 
-      {derniere && <p class="detail__quand">Dernière exécution {ilYA(derniere.date)}</p>}
-
-      {comparaison.etat === 'derriere' && (
-        <p class="detail__manque">
-          Le programme vise {formatNombre(Math.abs(comparaison.ecart))} kg sous la dernière
-          exécution ({formatNombre(reference)} kg). Monte une charge ou ajoute une série avant de
-          partir.
-        </p>
-      )}
+      <p class="detail__quand">{derniere ? `Faite ${ilYA(derniere.date)}. Les charges tiennent compte de ce jour-là.` : p?.lignes.some((l) => l.avant !== null) ? 'Jamais faite. Les charges viennent de tes autres séances.' : 'Jamais faite. Tu trouveras tes charges à la première séance.'}</p>
 
       <Section
         titre={`${modele.lignes.length} ${pluriel(modele.lignes.length, 'exercice')}`}
         suffixe={
-          <span class="section__compte donnee" data-etat={comparaison.etat}>
-            {formatNombre(tonnageVise)} kg visés
-          </span>
+          p && p.tonnage > 0 ? <span class="section__compte donnee">{formatNombre(p.tonnage)} kg prévus</span> : undefined
         }
       >
         <ol class="exos">
-          {modele.lignes.map((l, i) => {
+          {(p?.lignes ?? []).map((l, i) => {
             const f = fiche(l.slug);
+            const [bas, haut] = modele.lignes[i].reps;
             return (
               <li key={l.slug} class="exo">
                 <span class="exo__rang donnee">{i + 1}</span>
@@ -129,15 +111,15 @@ export function SeanceDetail({
                 <span class="exo__nommage">
                   <span class="exo__nom">{f.nomFr}</span>
                   <span class="exo__sous">
-                    {f.nomEn} · {f.materiel}
+                    {enSecondes(f.type) ? f.materiel : bas === haut ? `${bas} répétitions` : `De ${bas} à ${haut} répétitions`}
                   </span>
                 </span>
                 <span class="exo__cible">
                   <span class="exo__series donnee">
-                    {l.series} × {l.reps[0]}–{l.reps[1]}
+                    {enSecondes(f.type) ? `${l.series} × ${effort(f.type, l.vise)}` : `${l.series} × ${l.vise}`}
                   </span>
                   <span class="exo__charge donnee">
-                    {produitTonnage(f.type) ? `${formatCharge(l.charge)} kg` : '—'}
+                    {produitTonnage(f.type) ? (l.charge > 0 ? `${formatCharge(l.charge)} kg` : 'à trouver') : ''}
                   </span>
                 </span>
               </li>
@@ -150,7 +132,7 @@ export function SeanceDetail({
         <Section titre="Évolution du tonnage">
           <div class="carte">
             <Courbe
-              titre={`${fois} ${pluriel(fois, 'exécution')}`}
+              titre={`${tonnages.length} fois`}
               points={tonnages.map((v, i) => ({ etiquette: `${i + 1}`, valeur: v }))}
               tendance={moyenneMobile(tonnages, 3)}
             />
@@ -174,7 +156,7 @@ export function SeanceDetail({
       {aConfirmer && (
         <Confirmation
           titre={`Supprimer « ${modele.nom} » ?`}
-          texte="Le modèle disparaît de tes séances. L'historique des exécutions déjà faites est conservé."
+          texte="Elle disparaît de tes séances. Ce que tu as déjà fait reste dans l'historique."
           action="Supprimer la séance"
           icone="corbeille"
           onConfirmer={onSupprimer}

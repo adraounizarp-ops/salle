@@ -50,10 +50,7 @@ export function Pave({ pas, idemPossible = false, onTouche, onValider, libelleVa
             onClick={() => onTouche('idem')}
             disabled={!idemPossible}
           >
-            <span class="pave__idem-signe" aria-hidden="true">
-              ⟲
-            </span>
-            <span class="pave__idem-texte">idem</span>
+            <span class="pave__idem-texte">série d'avant</span>
           </button>
         </div>
       </div>

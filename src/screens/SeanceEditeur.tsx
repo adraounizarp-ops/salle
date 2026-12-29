@@ -1,7 +1,9 @@
 import { useState } from 'preact/hooks';
-import { comparer, formatCharge, formatNombre, produitTonnage } from '../data/metriques';
+import { cran, passages } from '../data/coach';
+import { ligneNeuve } from '../data/magasin';
+import { effort, enSecondes, formatCharge, pasEffort, pluriel, produitTonnage } from '../data/metriques';
 import { fiche, type FicheExercice, type LigneModele, type Modele, type SeanceFaite } from '../data/modele';
-import { derniereDe, exercicesConnus, tonnageSeance } from '../data/selection';
+import { exercicesConnus } from '../data/selection';
 import { ChoixExercice } from '../ui/ChoixExercice';
 import { Confirmation } from '../ui/Confirmation';
 import { Ecran, Section } from '../ui/Ecran';
@@ -24,13 +26,6 @@ interface Props {
   onSupprimer?: () => void;
 }
 
-/** Le tonnage visé : les séries prévues au haut de la fourchette de répétitions. */
-const tonnagePrevu = (lignes: LigneModele[]) =>
-  lignes.reduce(
-    (t, l) => t + (produitTonnage(fiche(l.slug).type) ? l.series * l.reps[1] * l.charge : 0),
-    0,
-  );
-
 export function SeanceEditeur({
   modele,
   historique,
@@ -46,10 +41,11 @@ export function SeanceEditeur({
   const [aSupprimer, setASupprimer] = useState(false);
   const [regle, setRegle] = useState<number | null>(null);
 
-  const derniere = derniereDe(historique, modele.id);
-  const reference = derniere ? tonnageSeance(derniere) : 0;
-  const prevu = tonnagePrevu(lignes);
-  const comparaison = comparer(prevu, reference);
+  const [aQuitter, setAQuitter] = useState(false);
+  const change = nom.trim() !== modele.nom || JSON.stringify(lignes) !== JSON.stringify(modele.lignes);
+  const doublon = modeles.some((m) => m.id !== modele.id && m.nom.trim().toLowerCase() === nom.trim().toLowerCase());
+  /** Charge de la dernière fois : le modèle n'a pas à redemander ce que l'historique sait. */
+  const derniereCharge = (slug: string) => Math.max(0, ...(passages(historique, slug).at(-1)?.series.map((s) => s.charge) ?? []));
 
   const majLigne = (i: number, modif: Partial<LigneModele>) =>
     setLignes((ls) => ls.map((l, j) => (i === j ? { ...l, ...modif } : l)));
@@ -63,45 +59,28 @@ export function SeanceEditeur({
       return copie;
     });
 
-  const ajouter = (f: FicheExercice) => {
-    setLignes((ls) => [
-      ...ls,
-      { slug: f.slug, series: 3, reps: [8, 12], charge: produitTonnage(f.type) ? 20 : 0, reposSec: 90 },
-    ]);
-    setChoix(false);
-  };
+  /** Le choix reste ouvert : on compose une séance entière d'affilée, un second appui retire. */
+  const basculer = (f: FicheExercice) =>
+    setLignes((ls) => {
+      if (ls.some((l) => l.slug === f.slug)) return ls.filter((l) => l.slug !== f.slug);
+      const connue = modeles.flatMap((m) => m.lignes).find((l) => l.slug === f.slug);
+      return [...ls, { ...(connue ?? ligneNeuve(f.slug)), charge: derniereCharge(f.slug) || connue?.charge || 0 }];
+    });
 
   const retirer = (i: number) => {
     setLignes((ls) => ls.filter((_, j) => j !== i));
     setRegle(null);
   };
 
-  const valide = nom.trim().length > 0 && lignes.length > 0;
+  const valide = nom.trim().length > 0 && lignes.length > 0 && !doublon;
 
   return (
     <>
       <Ecran
-        surtitre={nouvelle ? 'Nouvelle séance' : 'Modifier'}
-        titre={nouvelle ? 'Composer la séance' : nom}
-        onRetour={onAnnuler}
+        titre={nouvelle ? 'Nouvelle séance' : 'Modifier'}
+        onRetour={() => (change ? setAQuitter(true) : onAnnuler())}
         pied={
           <div class="editeur__pied">
-            <div class="editeur__verdict" data-etat={comparaison.etat}>
-              <div>
-                <p class="etiquette">Tonnage prévu</p>
-                <p class="editeur__prevu donnee">
-                  {formatNombre(prevu)} <span class="editeur__unite">kg</span>
-                </p>
-              </div>
-              <p class="editeur__phrase">
-                {reference === 0
-                  ? 'Première version de cette séance.'
-                  : comparaison.etat === 'derriere'
-                    ? `${formatNombre(Math.abs(comparaison.ecart))} kg sous la dernière fois (${formatNombre(reference)} kg).`
-                    : `${formatNombre(Math.abs(comparaison.ecart))} kg au-dessus de la dernière fois.`}
-              </p>
-            </div>
-
             <button
               type="button"
               class="bouton bouton--vert bouton--plein"
@@ -119,17 +98,14 @@ export function SeanceEditeur({
             class="champ__saisie"
             value={nom}
             placeholder="Push A"
+            maxLength={40}
             onInput={(e) => setNom((e.target as HTMLInputElement).value)}
           />
         </label>
+        {doublon && <p class="erreur" role="alert">Tu as déjà une séance à ce nom.</p>}
 
-        <Section titre={`${lignes.length} exercice${lignes.length > 1 ? 's' : ''}`}>
-          {lignes.length === 0 ? (
-            <div class="vide">
-              <p class="vide__titre">Séance vide</p>
-              <p class="vide__texte">Ajoute un premier exercice pour commencer.</p>
-            </div>
-          ) : (
+        <Section titre={lignes.length ? `${lignes.length} ${pluriel(lignes.length, 'exercice')}` : undefined}>
+          {lignes.length > 0 && (
             <ol class="edit-liste">
               {lignes.map((l, i) => {
                 const f = fiche(l.slug);
@@ -141,9 +117,8 @@ export function SeanceEditeur({
                       <span class="edit-ligne__nommage">
                         <span class="edit-ligne__nom">{f.nomFr}</span>
                         <span class="edit-ligne__sous">
-                          {l.series} séries · {l.reps[0]}–{l.reps[1]} reps
-                          {produitTonnage(f.type) ? ` · ${formatCharge(l.charge)} kg` : ''} ·{' '}
-                          {l.reposSec} s
+                          {l.series} {pluriel(l.series, 'série')} de {l.reps[0] === l.reps[1] ? '' : `${enSecondes(f.type) ? effort(f.type, l.reps[0]) : l.reps[0]} à `}{effort(f.type, l.reps[1])}
+                          {produitTonnage(f.type) && l.charge > 0 ? `, ${formatCharge(l.charge)} kg` : ''}
                         </span>
                       </span>
                       <span class="edit-ligne__chevron">
@@ -179,7 +154,7 @@ export function SeanceEditeur({
       {aSupprimer && onSupprimer && (
         <Confirmation
           titre={`Supprimer « ${modele.nom} » ?`}
-          texte="Le modèle disparaît de tes séances. L'historique des exécutions déjà faites est conservé."
+          texte="Elle disparaît de tes séances. Ce que tu as déjà fait reste dans l'historique."
           action="Supprimer la séance"
           icone="corbeille"
           onConfirmer={onSupprimer}
@@ -187,11 +162,22 @@ export function SeanceEditeur({
         />
       )}
 
+      {aQuitter && (
+        <Confirmation
+          titre="Quitter sans enregistrer ?"
+          texte="Tes changements sur cette séance seront perdus."
+          action="Quitter"
+          onConfirmer={onAnnuler}
+          onFermer={() => setAQuitter(false)}
+        />
+      )}
+
       {choix && (
         <ChoixExercice
+          fermer={lignes.length ? `Terminé (${lignes.length})` : 'Fermer'}
           dejaLa={lignes.map((l) => l.slug)}
           connus={exercicesConnus(historique, modeles)}
-          onChoisir={ajouter}
+          onChoisir={basculer}
           onFermer={() => setChoix(false)}
         />
       )}
@@ -236,9 +222,12 @@ function ReglageExercice({
   onFermer,
 }: ReglageProps) {
   const f = fiche(ligne.slug);
+  const temps = enSecondes(f.type);
+  const facteur = f.type === 'distance_duree' ? 60 : 1;
+  const pas = pasEffort(f.type) / facteur;
 
   return (
-    <Feuille titre={f.nomFr} sous={`${f.nomEn} · ${f.materiel}`} onFermer={onFermer}>
+    <Feuille titre={f.nomFr} sous={f.materiel} onFermer={onFermer}>
       <div class="reglage">
         <Reglette
           nom="Séries"
@@ -250,22 +239,24 @@ function ReglageExercice({
         />
 
         <Reglette
-          nom="Répétitions min"
-          valeur={ligne.reps[0]}
-          pas={1}
+          nom={temps ? 'Durée, au moins' : 'Répétitions, au moins'}
+          unite={temps ? (facteur === 60 ? 'min' : 's') : undefined}
+          valeur={ligne.reps[0] / facteur}
+          pas={pas}
           min={1}
-          max={ligne.reps[1]}
-          onChange={(v) => onModifier({ reps: [v, ligne.reps[1]] })}
+          max={ligne.reps[1] / facteur}
+          onChange={(v) => onModifier({ reps: [v * facteur, ligne.reps[1]] })}
         />
 
         <Reglette
-          nom="Répétitions max"
-          suffixeValeur="toutes les séries au max : +2,5 kg"
-          valeur={ligne.reps[1]}
-          pas={1}
-          min={ligne.reps[0]}
-          max={40}
-          onChange={(v) => onModifier({ reps: [Math.min(ligne.reps[0], v), v] })}
+          nom={temps ? 'Durée, au plus' : 'Répétitions, au plus'}
+          suffixeValeur={produitTonnage(f.type) ? `atteint partout : + ${formatCharge(cran(f.slug))} kg` : undefined}
+          unite={temps ? (facteur === 60 ? 'min' : 's') : undefined}
+          valeur={ligne.reps[1] / facteur}
+          pas={pas}
+          min={ligne.reps[0] / facteur}
+          max={temps ? 600 : 60}
+          onChange={(v) => onModifier({ reps: [Math.min(ligne.reps[0], v * facteur), v * facteur] })}
         />
 
         {produitTonnage(f.type) && (
@@ -273,7 +264,8 @@ function ReglageExercice({
             nom={f.leste ? 'Lest' : 'Charge'}
             unite="kg"
             valeur={ligne.charge}
-            pas={2.5}
+            suffixeValeur="sert à la première séance seulement"
+            pas={cran(f.slug) || 2.5}
             min={0}
             max={400}
             onChange={(v) => onModifier({ charge: v })}
@@ -297,7 +289,7 @@ function ReglageExercice({
             disabled={index === 0}
             onClick={() => onDeplacer(-1)}
           >
-            Monter
+            Faire plus tôt
           </button>
           <button
             type="button"
@@ -305,7 +297,7 @@ function ReglageExercice({
             disabled={index === total - 1}
             onClick={() => onDeplacer(1)}
           >
-            Descendre
+            Faire plus tard
           </button>
         </div>
 

@@ -4,3 +4,6 @@ dev-dist/
 *.local
 .DS_Store
 npm-debug.log*
+
+# Fichiers telecharges et comptes rendus locaux : jamais envoyes
+telechargements/

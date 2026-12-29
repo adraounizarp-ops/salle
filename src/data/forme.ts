@@ -1,0 +1,173 @@
+import { seriesDures } from './metriques';
+import { fiche, nomGroupe, type SeanceFaite } from './modele';
+import { HEURE, borner, decaler, ecartType, heures, midi, moyenne, type Jour, type Profil } from './suivi';
+
+/**
+ * La forme du jour, sur 100.
+ *
+ *   Sommeil  40   la nuit comparée au besoin
+ *   VFC      30   la variabilité cardiaque comparée à ton habitude
+ *   Pouls    15   le pouls au repos comparé à ton habitude
+ *   Muscles  15   ce qu'il reste des séances des 72 dernières heures
+ *
+ * C'est un repère construit ici, pas une mesure médicale. Chaque part montre
+ * son calcul, et une donnée absente ne vaut ni zéro ni « normal » : elle sort
+ * du total et élargit la marge.
+ */
+
+export type ClePart = 'sommeil' | 'vfc' | 'pouls' | 'muscles';
+
+export interface Part {
+  cle: ClePart;
+  nom: string;
+  points: number;
+  sur: number;
+  detail: string;
+  /** Incertitude de la part, en points, et d'où elle vient. */
+  doute: number;
+  origine: string;
+}
+
+export interface Forme {
+  score: number;
+  marge: number;
+  parts: Part[];
+  manques: { nom: string; message: string }[];
+}
+
+/** Nuits nécessaires avant de parler d'habitude. */
+export const NUITS_REPERE = 5;
+const SUR: Record<ClePart, number> = { sommeil: 40, vfc: 30, pouls: 15, muscles: 15 };
+
+// --- Muscles -------------------------------------------------------------------
+
+export const GROUPES_SUIVIS = ['pectoraux', 'dos', 'jambes', 'epaules', 'bras'] as const;
+
+/** Repos complet en 72 h ; douze séries dures toutes fraîches vident un groupe. */
+export function recuperation(historique: readonly SeanceFaite[], maintenant: number): Map<string, { part: number; date: number | null }> {
+  const charge = new Map<string, { charge: number; date: number | null }>(GROUPES_SUIVIS.map((g) => [g, { charge: 0, date: null }]));
+  for (const s of historique) {
+    const h = (maintenant - s.date) / HEURE;
+    if (h < 0 || h >= 72) continue;
+    for (const e of s.exercices) {
+      const g = charge.get(fiche(e.slug).groupe);
+      if (!g) continue;
+      g.charge += seriesDures(e.series) * (1 - h / 72);
+      g.date = Math.max(g.date ?? 0, s.date);
+    }
+  }
+  return new Map([...charge].map(([g, c]) => [g, { part: 1 - Math.min(1, c.charge / 12), date: c.date }]));
+}
+
+// --- Score ---------------------------------------------------------------------
+
+/** Les valeurs des 60 jours d'avant, sans le jour jugé : on ne se compare pas à soi-même. */
+function habitude(jours: readonly Jour[], cle: string, lire: (j: Jour) => number | undefined): number[] {
+  const debut = decaler(cle, -60);
+  return jours.filter((j) => j.id < cle && j.id >= debut).map(lire).filter((v): v is number => v !== undefined);
+}
+
+export function forme(
+  jours: readonly Jour[],
+  historique: readonly SeanceFaite[],
+  profil: Profil,
+  cle: string,
+  maintenant = midi(cle),
+): Forme | null {
+  const j = jours.find((x) => x.id === cle);
+  if (!j || (j.sommeil === undefined && j.vfc === undefined && j.poulsRepos === undefined)) return null;
+
+  const parts: Part[] = [];
+  const manques: Forme['manques'] = [];
+
+  if (j.sommeil !== undefined) {
+    const part = j.sommeil / profil.besoinSommeil;
+    const minutes = j.aLaMain ? 30 : 20;
+    parts.push({
+      cle: 'sommeil', nom: 'Sommeil', sur: SUR.sommeil,
+      points: SUR.sommeil * borner((part - 0.5) / 0.5, 0, 1),
+      detail: `${heures(j.sommeil)} pour un besoin de ${heures(profil.besoinSommeil)}`,
+      doute: (SUR.sommeil * minutes) / profil.besoinSommeil / 0.5,
+      origine: j.aLaMain ? 'durée saisie à la main, à 30 min près' : 'la montre se trompe d’environ 20 min',
+    });
+  } else manques.push({ nom: 'Sommeil', message: 'Pas de nuit reçue pour ce jour' });
+
+  const vfcs = habitude(jours, cle, (x) => x.vfc).map(Math.log);
+  if (j.vfc === undefined) manques.push({ nom: 'VFC', message: 'Pas de VFC reçue pour ce jour' });
+  else if (vfcs.length < NUITS_REPERE) manques.push({ nom: 'VFC', message: attendre(NUITS_REPERE - vfcs.length) });
+  else {
+    const dispersion = Math.max(0.08, ecartType(vfcs));
+    const z = (Math.log(j.vfc) - moyenne(vfcs)) / dispersion;
+    parts.push({
+      cle: 'vfc', nom: 'VFC', sur: SUR.vfc, points: borner(20 + 8 * z, 0, SUR.vfc),
+      detail: `${Math.round(j.vfc)} ms cette nuit, ${Math.round(Math.exp(moyenne(vfcs)))} d’habitude`,
+      doute: 8 / Math.sqrt(Math.max(1, j.vfcN ?? 1)),
+      origine: `moyenne de ${j.vfcN ?? 1} relevé${(j.vfcN ?? 1) > 1 ? 's' : ''} dans la nuit`,
+    });
+  }
+
+  const reposes = habitude(jours, cle, (x) => x.poulsRepos);
+  if (j.poulsRepos === undefined) manques.push({ nom: 'Pouls au repos', message: 'Pas de pouls au repos reçu pour ce jour' });
+  else if (reposes.length < NUITS_REPERE) manques.push({ nom: 'Pouls au repos', message: attendre(NUITS_REPERE - reposes.length) });
+  else {
+    const dispersion = Math.max(1.5, ecartType(reposes));
+    const z = (moyenne(reposes) - j.poulsRepos) / dispersion;
+    parts.push({
+      cle: 'pouls', nom: 'Pouls au repos', sur: SUR.pouls, points: borner(10 + 4 * z, 0, SUR.pouls),
+      detail: `${j.poulsRepos} bpm, ${Math.round(moyenne(reposes))} d’habitude`,
+      doute: 4 / dispersion, origine: 'relevé à 1 battement près',
+    });
+  }
+
+  const recup = recuperation(historique, maintenant);
+  const pire = [...recup].sort((a, b) => a[1].part - b[1].part)[0];
+  parts.push({
+    cle: 'muscles', nom: 'Muscles', sur: SUR.muscles,
+    points: SUR.muscles * moyenne([...recup.values()].map((r) => r.part)),
+    detail: pire[1].part > 0.95 ? 'Aucune séance récente à récupérer' : `${nomGroupe(pire[0])} : ${Math.round(pire[1].part * 100)} % de récupéré`,
+    doute: 2, origine: 'règle des 72 h, la même pour tous',
+  });
+
+  const total = parts.reduce((t, p) => t + p.sur, 0);
+  const points = parts.reduce((t, p) => t + p.points, 0);
+  // Ce qui manque pourrait valoir un quart de plus ou de moins de sa part.
+  const absent = (100 - total) * 0.25;
+  const marge = Math.sqrt(parts.reduce((t, p) => t + p.doute ** 2, 0) * (100 / total) ** 2 + absent ** 2);
+
+  return { score: Math.round((points / total) * 100), marge: Math.max(1, Math.round(marge)), parts, manques };
+}
+
+const attendre = (n: number) => `Encore ${n} nuit${n > 1 ? 's' : ''} pour connaître ton habitude`;
+
+/** Les scores d'une période, jours sans donnée compris (null). */
+export function serieForme(jours: readonly Jour[], historique: readonly SeanceFaite[], profil: Profil, fin: string, nombre: number): { id: string; score: number | null }[] {
+  return Array.from({ length: nombre }, (_, i) => {
+    const id = decaler(fin, i - nombre + 1);
+    return { id, score: forme(jours, historique, profil, id)?.score ?? null };
+  });
+}
+
+/** Ton niveau habituel : la moyenne des 14 jours d'avant, à partir de 5 jours connus. */
+export function formeHabituelle(serie: readonly { score: number | null }[]): number | null {
+  const v = serie.map((s) => s.score).filter((s): s is number => s !== null);
+  return v.length < NUITS_REPERE ? null : Math.round(moyenne(v));
+}
+
+export type Niveau = 'haute' | 'normale' | 'basse';
+export const niveau = (score: number): Niveau => (score >= 70 ? 'haute' : score >= 50 ? 'normale' : 'basse');
+
+// --- Sommeil --------------------------------------------------------------------
+
+/** Ce qui manque sur les 7 dernières nuits connues. Une grosse nuit rembourse. */
+export function dette(jours: readonly Jour[], besoin: number, cle: string): { minutes: number; nuits: number } {
+  const debut = decaler(cle, -6);
+  const nuits = jours.filter((j) => j.id >= debut && j.id <= cle && j.sommeil !== undefined);
+  return { minutes: Math.max(0, nuits.reduce((t, j) => t + besoin - j.sommeil!, 0)), nuits: nuits.length };
+}
+
+/** Se coucher à temps : besoin, plus un quart d'heure pour s'endormir. Dernier café 8 h 45 avant. */
+export function heureDuCoucher(profil: Profil): { coucher: number; dernierCafe: number } {
+  const coucher = (((profil.lever - profil.besoinSommeil - 15) % 1440) + 1440) % 1440;
+  return { coucher, dernierCafe: (coucher - 525 + 1440) % 1440 };
+}
+

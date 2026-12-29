@@ -6,6 +6,8 @@
   "description": "Carnet de tonnage — PWA de suivi de musculation",
   "scripts": {
     "dev": "vite",
+    "test": "vitest run",
+    "aliments": "node scripts/build-aliments.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "catalog": "node scripts/build-catalog.mjs",
@@ -16,7 +18,8 @@
   "dependencies": {
     "@preact/signals": "^2.0.4",
     "dexie": "^4.0.11",
-    "preact": "^10.26.4"
+    "preact": "^10.26.4",
+    "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.1",
@@ -24,6 +27,7 @@
     "svgo": "^3.3.2",
     "typescript": "^5.8.2",
     "vite": "^6.2.0",
-    "vite-plugin-pwa": "^0.21.1"
+    "vite-plugin-pwa": "^0.21.1",
+    "vitest": "^5.1.2"
   }
 }

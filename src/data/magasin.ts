@@ -1,10 +1,13 @@
 import { signal } from '@preact/signals';
 import * as db from './base';
-import { REGLAGES_PAR_DEFAUT, type Reglages } from './base';
+import { REGLAGES_PAR_DEFAUT, type BilanImport, type Reglages } from './base';
 import { MODELES_DE_DEPART, historiqueDeDemonstration } from './demarrage';
 import type { Mesure, Modele, SeanceEnCours, SeanceFaite } from './modele';
 import { prechargerIllustrations } from './precache';
+import { fusionner, lireMaJournee, type Reception } from './sante';
 import { tonnageExerciceFait, tonnageSeance } from './selection';
+import { suiviDeDemonstration } from './demo-suivi';
+import { HABITUDES_DE_DEPART, cleJour, type Analyse, type EntreeJournal, type Jour, type Profil, type Repas } from './suivi';
 
 /**
  * Le magasin : l'état de l'application, et le seul endroit qui écrit dans la
@@ -17,6 +20,12 @@ export const historique = signal<SeanceFaite[]>([]);
 export const mesures = signal<Mesure[]>([]);
 export const enCours = signal<SeanceEnCours | null>(null);
 export const reglages = signal<Reglages>(REGLAGES_PAR_DEFAUT);
+export const jours = signal<Jour[]>([]);
+export const repas = signal<Repas[]>([]);
+export const journal = signal<EntreeJournal[]>([]);
+export const profil = signal<Profil | null>(null);
+export const analyses = signal<Analyse[]>([]);
+export const habitudes = signal<string[]>(HABITUDES_DE_DEPART);
 export const pret = signal(false);
 
 async function relireModeles() {
@@ -32,13 +41,24 @@ async function relireMesures() {
   mesures.value = await db.lireMesures();
 }
 
+async function relireSuivi() {
+  [jours.value, repas.value, journal.value, profil.value, analyses.value, habitudes.value] = await Promise.all([
+    db.lireJours(),
+    db.lireRepas(),
+    db.lireJournal(),
+    db.lireProfil(),
+    db.lireAnalyses(),
+    db.lireHabitudes(),
+  ]);
+}
+
 /** Au démarrage : on charge tout, et on sème les trois modèles au premier lancement. */
 export async function demarrer(): Promise<void> {
   if (await db.baseVierge()) {
     for (const m of MODELES_DE_DEPART) await db.ecrireModele(m);
   }
 
-  await Promise.all([relireModeles(), relireHistorique(), relireMesures()]);
+  await Promise.all([relireModeles(), relireHistorique(), relireMesures(), relireSuivi()]);
   reglages.value = await db.lireReglages();
   enCours.value = await db.lireEnCours();
   pret.value = true;
@@ -172,6 +192,82 @@ export async function supprimerMesure(id: string): Promise<void> {
   await relireMesures();
 }
 
+// --- Suivi de tous les jours --------------------------------------------------
+
+/** Lit le texte du raccourci, le fusionne avec l'existant, et rend le compte rendu à afficher. */
+export async function recevoirMaJournee(texte: string): Promise<Reception> {
+  const recu = lireMaJournee(texte);
+  if (recu.jours.length) {
+    const deja = new Map(jours.value.map((j) => [j.id, j]));
+    await db.ecrireJours(recu.jours.map((j) => fusionner(deja.get(j.id), j)));
+    jours.value = await db.lireJours();
+  }
+  // Une pesée par jour suffit, et une pesée saisie à la main n'est jamais remplacée.
+  const parJour = new Map(recu.poids.map((p) => [cleJour(p.date), p]));
+  for (const [cle, p] of parJour) {
+    const existe = mesures.value.some((m) => m.poids !== undefined && cleJour(m.date) === cle);
+    if (!existe) await db.ecrireMesure({ id: `montre-${cle}`, date: p.date, poids: Math.round(p.valeur * 10) / 10 });
+  }
+  if (parJour.size) await relireMesures();
+  return recu;
+}
+
+/** La nuit saisie à la main, quand la montre n'a rien envoyé. */
+export async function noterSommeil(id: string, minutes: number | null): Promise<void> {
+  const ancien = jours.value.find((j) => j.id === id);
+  const j: Jour = { ...(ancien ?? { id }), id, recuLe: Date.now() };
+  if (minutes === null) {
+    delete j.sommeil;
+    delete j.aLaMain;
+  } else {
+    j.sommeil = minutes;
+    j.aLaMain = true;
+    delete j.segments;
+  }
+  await db.ecrireJours([j]);
+  jours.value = await db.lireJours();
+}
+
+export async function enregistrerRepas(r: Repas): Promise<void> {
+  await db.ecrireRepas(r);
+  repas.value = await db.lireRepas();
+}
+
+export async function supprimerRepas(id: string): Promise<void> {
+  await db.effacerRepas(id);
+  repas.value = await db.lireRepas();
+}
+
+export const journalDu = (id: string): EntreeJournal => journal.value.find((e) => e.id === id) ?? { id };
+
+/** Les touches rapides s'enchaînent : chacune part de la valeur affichée, pas de celle de la base. */
+export async function majJournal(id: string, modif: Partial<EntreeJournal>): Promise<void> {
+  const e = { ...journalDu(id), ...modif, id };
+  journal.value = [...journal.value.filter((x) => x.id !== id), e].sort((a, b) => a.id.localeCompare(b.id));
+  await db.ecrireJournal(e);
+}
+
+export async function enregistrerProfil(p: Profil): Promise<void> {
+  profil.value = p;
+  await db.ecrireProfil(p);
+}
+
+export async function majAnalyses(a: Analyse[]): Promise<void> {
+  analyses.value = [...a].sort((x, y) => y.date - x.date);
+  await db.ecrireAnalyses(analyses.value);
+}
+
+export async function majHabitudes(h: string[]): Promise<void> {
+  habitudes.value = h;
+  await db.ecrireHabitudes(h);
+}
+
+/** Range une séance déjà faite, saisie d'un bloc après coup. */
+export async function enregistrerSeance(s: SeanceFaite): Promise<void> {
+  await db.ecrireSeance(s);
+  await relireHistorique();
+}
+
 // --- Réglages ----------------------------------------------------------------
 
 export async function majReglages(modif: Partial<Reglages>): Promise<void> {
@@ -182,11 +278,17 @@ export async function majReglages(modif: Partial<Reglages>): Promise<void> {
 
 // --- Jeu de démonstration et remise à zéro -----------------------------------
 
-/** Remplit un trimestre de séances pour essayer les écrans avec du contenu. */
+/** Remplit un trimestre de séances et un mois de suivi, pour essayer les écrans avec du contenu. */
 export async function chargerDemonstration(): Promise<void> {
   for (const m of MODELES_DE_DEPART) await db.ecrireModele(m);
   for (const s of historiqueDeDemonstration()) await db.ecrireSeance(s);
-  await Promise.all([relireModeles(), relireHistorique()]);
+  const demo = suiviDeDemonstration(Date.now());
+  await db.ecrireJours(demo.jours);
+  for (const r of demo.repas) await db.ecrireRepas(r);
+  for (const e of demo.journal) await db.ecrireJournal(e);
+  for (const m of demo.mesures) await db.ecrireMesure(m);
+  if (!profil.value) await db.ecrireProfil(demo.profil);
+  await Promise.all([relireModeles(), relireHistorique(), relireMesures(), relireSuivi()]);
 }
 
 export async function remiseAZero(): Promise<void> {
@@ -194,7 +296,7 @@ export async function remiseAZero(): Promise<void> {
   for (const m of MODELES_DE_DEPART) await db.ecrireModele(m);
   enCours.value = null;
   reglages.value = REGLAGES_PAR_DEFAUT;
-  await Promise.all([relireModeles(), relireHistorique(), relireMesures()]);
+  await Promise.all([relireModeles(), relireHistorique(), relireMesures(), relireSuivi()]);
 }
 
 // --- Sauvegarde ---------------------------------------------------------------
@@ -207,7 +309,7 @@ export async function exporter(): Promise<Blob> {
 
 export async function importer(
   texte: string,
-): Promise<{ modeles: number; seances: number; mesures: number }> {
+): Promise<BilanImport> {
   let brut: unknown;
   try {
     brut = JSON.parse(texte);
@@ -216,7 +318,7 @@ export async function importer(
   }
 
   const bilan = await db.importer(brut);
-  await Promise.all([relireModeles(), relireHistorique(), relireMesures()]);
+  await Promise.all([relireModeles(), relireHistorique(), relireMesures(), relireSuivi()]);
   reglages.value = await db.lireReglages();
   return bilan;
 }

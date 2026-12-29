@@ -119,7 +119,7 @@ export function Historique({ historique, onOuvrir, onDemarrer, onRetour }: Props
                       <span class="ligne__texte">
                         <span class="ligne__nom">{s.nom}</span>
                         <span class="ligne__detail">
-                          {estSport(s) ? 'Sport' : `${seriesSeance(s)} ${pluriel(seriesSeance(s), 'série')}, ${Math.round(s.dureeSec / 60)} min${s.version ? `, ${s.version === 'legere' ? 'légère' : 'courte'}` : ''}`}
+                          {estSport(s) ? 'Sport' : `${seriesSeance(s)} ${pluriel(seriesSeance(s), 'série')}, ${Math.max(1, Math.round(s.dureeSec / 60))} min${s.version ? `, ${s.version === 'legere' ? 'légère' : 'courte'}` : ''}`}
                         </span>
                       </span>
 

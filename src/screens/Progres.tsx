@@ -332,7 +332,7 @@ function resumerMesure(m: Mesure): string {
   if (tours > 0) morceaux.push(`${tours} ${pluriel(tours, 'tour')}`);
   if (morceaux.length === 0) return 'photo seule';
 
-  return morceaux.join(' · ');
+  return morceaux.join(', ');
 }
 
 /**
@@ -447,18 +447,14 @@ function ParCorps({
       </Section>
 
       <Section titre="Relevés">
-        <ul class="releves">
+        <ul class="bloc bloc--lignes">
           {recents.map((m) => (
             <li key={m.id} class="releve">
-              <button type="button" class="releve__zone" onClick={() => onModifier(m)}>
-                {m.photo ? (
-                  <img class="releve__photo" src={m.photo} alt="" />
-                ) : (
-                  <span class="releve__photo releve__photo--vide" aria-hidden="true" />
-                )}
-                <span class="releve__nommage">
-                  <span class="releve__date">{dateCourte(m.date)}</span>
-                  <span class="releve__chiffres donnee">{resumerMesure(m)}</span>
+              <button type="button" class="ligne" onClick={() => onModifier(m)}>
+                {m.photo && <img class="releve__photo" src={m.photo} alt="" />}
+                <span class="ligne__texte">
+                  <span class="ligne__nom">{resumerMesure(m)}</span>
+                  <span class="ligne__detail">{dateCourte(m.date)}</span>
                 </span>
                 <Icone nom="chevron-droit" taille={16} />
               </button>

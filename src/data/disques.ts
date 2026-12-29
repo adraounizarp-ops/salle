@@ -41,19 +41,19 @@ export function calculerDisques(
 
 const fmt = (n: number) => n.toString().replace('.', ',');
 
-/** « barre 20 + 20 · 5 · 2,5 » — la phrase qu'on lit en chargeant. */
+/** « Barre de 20, puis 20 + 5 + 2,5 de chaque côté » — la phrase qu'on lit en chargeant. */
 export function resumerChargement(
   charge: number,
   barre = BARRE_PAR_DEFAUT,
   disponibles: readonly number[] = DISQUES_PAR_DEFAUT,
 ): string {
   const { parCote, reste, possible } = calculerDisques(charge, barre, disponibles);
-  if (!possible) return `moins que la barre (${fmt(barre)} kg)`;
-  if (parCote.length === 0) return `barre ${fmt(barre)} à vide`;
+  if (!possible) return `Moins que la barre (${fmt(barre)} kg)`;
+  if (parCote.length === 0) return `Barre de ${fmt(barre)} à vide`;
 
   const cote = parCote
     .flatMap(({ poids, nombre }) => Array.from({ length: nombre }, () => fmt(poids)))
-    .join(' · ');
+    .join(' + ');
 
-  return `barre ${fmt(barre)} + ${cote} par côté${reste > 0 ? ` (${fmt(reste)} kg en trop)` : ''}`;
+  return `Barre de ${fmt(barre)}, puis ${cote} de chaque côté${reste > 0 ? ` (${fmt(reste)} kg en trop)` : ''}`;
 }

@@ -106,24 +106,22 @@ export function SeanceEditeur({
 
         <Section titre={lignes.length ? `${lignes.length} ${pluriel(lignes.length, 'exercice')}` : undefined}>
           {lignes.length > 0 && (
-            <ol class="edit-liste">
+            <ol class="bloc bloc--lignes">
               {lignes.map((l, i) => {
                 const f = fiche(l.slug);
                 return (
                   <li key={`${l.slug}-${i}`}>
-                    <button type="button" class="edit-ligne pressable" onClick={() => setRegle(i)}>
+                    <button type="button" class="ligne" onClick={() => setRegle(i)}>
                       <span class="edit-ligne__rang donnee">{i + 1}</span>
                       <Illustration slug={f.slug} nom={f.nomFr} taille={38} />
-                      <span class="edit-ligne__nommage">
-                        <span class="edit-ligne__nom">{f.nomFr}</span>
-                        <span class="edit-ligne__sous">
+                      <span class="ligne__texte">
+                        <span class="ligne__nom">{f.nomFr}</span>
+                        <span class="ligne__detail">
                           {l.series} {pluriel(l.series, 'série')} de {l.reps[0] === l.reps[1] ? '' : `${enSecondes(f.type) ? effort(f.type, l.reps[0]) : l.reps[0]} à `}{effort(f.type, l.reps[1])}
-                          {produitTonnage(f.type) && l.charge > 0 ? `, ${formatCharge(l.charge)} kg` : ''}
+                          {produitTonnage(f.type) && l.charge > 0 ? `, départ à\u00a0${formatCharge(l.charge)}\u00a0kg` : ''}
                         </span>
                       </span>
-                      <span class="edit-ligne__chevron">
-                        <Icone nom="chevron-droit" taille={18} />
-                      </span>
+                      <Icone nom="chevron-droit" taille={18} />
                     </button>
                   </li>
                 );

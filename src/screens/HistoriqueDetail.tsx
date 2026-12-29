@@ -137,7 +137,7 @@ export function HistoriqueDetail({ seance, historique, modeles, onRetour, onRefa
         </aside>
       )}
 
-      <Section titre={`${seance.exercices.length} ${pluriel(seance.exercices.length, 'exercice')}`}>
+      <Section titre={sport ? undefined : `${seance.exercices.length} ${pluriel(seance.exercices.length, 'exercice')}`}>
         <ul class="detail-exos">
           {seance.exercices.map((e, iE) => {
             const f = fiche(e.slug);

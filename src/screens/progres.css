@@ -119,29 +119,18 @@
   color: var(--gris);
 }
 
-.releves {
-  display: grid;
-  gap: 8px;
-}
-
 .releve {
   display: flex;
   align-items: stretch;
-  border-radius: var(--r-m);
-  background: var(--carte);
-  border: 1px solid var(--trait);
 }
 
-.releve__zone {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 1;
-  min-width: 0;
-  min-height: 64px;
-  padding: 10px 4px 10px 10px;
-  text-align: left;
-  color: var(--gris-sourd);
+.releve + .releve {
+  border-top: 1px solid var(--trait);
+}
+
+/* Le filet appartient à la rangée entière, corbeille comprise. */
+.releve + .releve > .ligne {
+  border-top: 0;
 }
 
 .releve__photo {
@@ -150,32 +139,6 @@
   height: 44px;
   border-radius: var(--r-s);
   object-fit: cover;
-  background: var(--carte-haute);
-}
-
-.releve__photo--vide {
-  display: block;
-}
-
-.releve__nommage {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 2px;
-}
-
-.releve__date {
-  font-size: var(--t-corps);
-  font-weight: 600;
-  color: var(--blanc);
-}
-
-.releve__chiffres {
-  font-size: var(--t-etiquette);
-  color: var(--gris);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* Cible séparée : un tap sur la corbeille n'ouvre pas le relevé, et inversement. */
@@ -184,9 +147,8 @@
   display: grid;
   place-items: center;
   width: var(--cible);
+  margin-inline-end: -12px;
   color: var(--gris-sourd);
-  border-start-end-radius: var(--r-m);
-  border-end-end-radius: var(--r-m);
 }
 
 .releve__supprimer:active {

@@ -97,7 +97,7 @@ function Blocages() {
       <ul>
         {l.slice(0, 3).map((s) => {
           const c = Math.max(...passages(historique.value, s).at(-1)!.series.map((x) => x.charge));
-          return <li key={s}><strong>{fiche(s).nomFr}</strong>, {sansProgres(historique.value, s)} séances à {formatCharge(c)} kg. {debloquer(s, c)}.</li>;
+          return <li key={s}><strong>{fiche(s).nomFr}</strong>, {sansProgres(historique.value, s)} séances à {formatCharge(c)} kg. {debloquer(historique.value, s, c)}.</li>;
         })}
       </ul>
       {l.length > 3 && <p>Les autres : {l.slice(3).map((s) => fiche(s).nomFr).join(', ')}.</p>}

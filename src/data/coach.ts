@@ -78,9 +78,19 @@ export function repli(slug: string, charge: number): number | null {
   return moins >= pas ? moins : null;
 }
 
-/** Le conseil pour débloquer, chiffré. */
-export function debloquer(slug: string, charge: number): string {
-  const r = repli(slug, charge);
+/**
+ * La charge allégée d'un exercice bloqué, une seule fois : après une baisse, on
+ * laisse quatre passages pour remonter avant d'en proposer une autre.
+ */
+export function allegement(historique: readonly SeanceFaite[], slug: string): number | null {
+  if (!bloque(historique, slug)) return null;
+  const c = passages(historique, slug).slice(-4).map((p) => Math.max(...p.series.map((s) => s.charge)));
+  return c.some((x, i) => i > 0 && x < c[i - 1]) ? null : repli(slug, c[c.length - 1]);
+}
+
+/** Le conseil pour débloquer, chiffré : le même que la séance proposée. */
+export function debloquer(historique: readonly SeanceFaite[], slug: string, charge: number): string {
+  const r = allegement(historique, slug);
   return r === null ? `Garde ${formatCharge(charge)} kg et vise une répétition de plus` : `Une séance à ${formatCharge(r)} kg, puis une répétition de plus à chaque fois`;
 }
 
@@ -115,6 +125,8 @@ export function progresser(l: LigneModele, historique: readonly SeanceFaite[]): 
     const vise = borner(Math.floor(30 * (unRm / (charge + pas) - 1)), bas, haut);
     return { ...base, charge: charge + pas, vise, sens: 'monte', raison: `${lourdes.length} × ${reps} à ${formatCharge(charge)} kg : tu montes de ${formatCharge(pas)} kg.` };
   }
+  const allege = allegement(historique, l.slug);
+  if (allege !== null) return { ...base, charge: allege, vise: haut, sens: 'baisse', raison: `${sansProgres(historique, l.slug)} séances sans progrès : une fois plus léger, puis tu remontes.` };
   const avant = tous[tous.length - 2];
   const repsAvant = avant ? Math.min(...avant.series.filter((s) => s.charge === Math.max(...avant.series.map((x) => x.charge))).map((s) => s.reps)) : Infinity;
   if (reps < bas && repsAvant < bas) {
@@ -183,6 +195,8 @@ export function proposer(
   }
 
   const derniere = derniereDe(historique, modele.id);
+  // Le repère de tonnage : la dernière séance complète, pas une version allégée exprès.
+  const complete = derniereDe(historique.filter((s) => !s.version), modele.id);
   const depuis = derniere ? joursEntre(derniere.date, maintenant) : null;
   const montees = lignes.filter((l) => l.sens === 'monte').length;
   const morceaux: string[] = [];
@@ -194,7 +208,7 @@ export function proposer(
 
   return {
     modele, version, lignes, minutes: dureeAttendue(modele, lignes, historique), tonnage: Math.round(tonnagePrevu(lignes)),
-    reference: derniere ? tonnageSeance(derniere) : 0, raison: morceaux.join(' '),
+    reference: complete ? tonnageSeance(complete) : 0, raison: morceaux.join(' '),
   };
 }
 
@@ -231,7 +245,7 @@ export function bilan(historique: readonly SeanceFaite[], modeles: readonly Mode
     const p = passages(historique, coince);
     const charge = Math.max(...p[p.length - 1].series.map((s) => s.charge));
     constats.push({ sens: 'bas', titre: fiche(coince).nomFr, detail: `${sansProgres(historique, coince)} séances sans progrès, à ${formatCharge(charge)} kg` });
-    constats.push({ sens: 'note', titre: 'Pour débloquer', detail: debloquer(coince, charge) });
+    constats.push({ sens: 'note', titre: 'Pour débloquer', detail: debloquer(historique, coince, charge) });
   }
 
   const volume = new Map(volumeParGroupe(historique, 7).map((v) => [v.groupe, v.series]));

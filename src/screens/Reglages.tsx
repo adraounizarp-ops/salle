@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import type { Reglages as Jeu } from '../data/base';
 import { DISQUES_PAR_DEFAUT, resumerChargement } from '../data/disques';
+import { carnetVide } from '../data/magasin';
 import { pluriel } from '../data/metriques';
 import { Confirmation } from '../ui/Confirmation';
 import { Ecran, Section } from '../ui/Ecran';
@@ -245,7 +246,7 @@ export function Reglages({
 
       <Section titre="Données">
         <div class="carte">
-          {nombreSeances === 0 && (
+          {carnetVide() && (
             <>
               <p class="prose">
                 Pour voir l'app remplie : trois mois de séances et un mois de nuits et de repas inventés.

@@ -254,6 +254,12 @@ export async function recevoirMaJournee(texte: string): Promise<Reception> {
   return recu;
 }
 
+/** Remet une journée exactement comme elle était, phases de la montre comprises. */
+export async function remettreJour(j: Jour): Promise<void> {
+  await db.ecrireJours([j]);
+  jours.value = await db.lireJours();
+}
+
 /** La nuit saisie à la main, quand la montre n'a rien envoyé. */
 export async function noterSommeil(id: string, minutes: number | null): Promise<void> {
   const ancien = jours.value.find((j) => j.id === id);
@@ -270,14 +276,15 @@ export async function noterSommeil(id: string, minutes: number | null): Promise<
   jours.value = await db.lireJours();
 }
 
+/** Le signal d'abord : deux ajouts coup sur coup partent chacun de la valeur à jour. */
 export async function enregistrerRepas(r: Repas): Promise<void> {
+  repas.value = [...repas.value.filter((x) => x.id !== r.id), r].sort((a, b) => a.date - b.date);
   await db.ecrireRepas(r);
-  repas.value = await db.lireRepas();
 }
 
 export async function supprimerRepas(id: string): Promise<void> {
+  repas.value = repas.value.filter((x) => x.id !== id);
   await db.effacerRepas(id);
-  repas.value = await db.lireRepas();
 }
 
 export const journalDu = (id: string): EntreeJournal => journal.value.find((e) => e.id === id) ?? { id };
@@ -320,8 +327,12 @@ export async function majReglages(modif: Partial<Reglages>): Promise<void> {
 
 // --- Jeu de démonstration et remise à zéro -----------------------------------
 
+/** Les données d'essai ne se versent que dans un carnet vide : elles écriraient sur de vraies nuits. */
+export const carnetVide = () => !historique.value.length && !jours.value.length && !repas.value.length && !journal.value.length;
+
 /** Remplit un trimestre de séances et un mois de suivi, pour essayer les écrans avec du contenu. */
 export async function chargerDemonstration(): Promise<void> {
+  if (!carnetVide()) return;
   // Le programme de départ, jamais commencé, ferait doublon avec les séances d'essai.
   if (!historique.value.length) for (const m of modeles.value) if (m.id.startsWith('prog-')) await db.effacerModele(m.id);
   for (const m of MODELES_DE_DEPART) await db.ecrireModele(m);

@@ -4,7 +4,7 @@ import { Jours } from '../charts/Jours';
 import { Nuit } from '../charts/Nuit';
 import { aujourdhui, mesEffets, profilActif } from '../data/etat';
 import { dette, heureDuCoucher } from '../data/forme';
-import { enregistrerProfil, jours, noterSommeil } from '../data/magasin';
+import { enregistrerProfil, jours, noterSommeil, remettreJour } from '../data/magasin';
 import { dateLongue } from '../data/selection';
 import { decaler, heures, horloge, midi, moyenne } from '../data/suivi';
 import { annoncer } from '../ui/Annonce';
@@ -135,7 +135,7 @@ function NoterNuit({ onFermer }: { onFermer: () => void }) {
   const enregistrer = async () => {
     const avant = jours.value.find((x) => x.id === id);
     await noterSommeil(id, m);
-    annoncer(`Nuit de ${heures(m!)} notée`, avant?.segments ? undefined : () => void noterSommeil(id, avant?.sommeil ?? null));
+    annoncer(`Nuit de ${heures(m!)} notée`, () => void (avant ? remettreJour(avant) : noterSommeil(id, null)));
     onFermer();
   };
 

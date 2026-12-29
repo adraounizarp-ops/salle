@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bilan, bloque, choisirModele, effets, progresser, proposer, repli } from '../src/data/coach';
+import { bilan, bloque, choisirModele, debloquer, effets, progresser, proposer, repli } from '../src/data/coach';
 import { MODELES_DE_DEPART } from '../src/data/demarrage';
 import { programme, slugsDuProgramme } from '../src/data/programme';
 import { EXERCICES, type LigneModele, type SeanceFaite } from '../src/data/modele';
@@ -53,6 +53,24 @@ describe('séance proposée', () => {
     expect(courte.minutes).toBeLessThan(prevue.minutes);
     expect(legere.lignes[0]).toMatchObject({ charge: 72.5, series: 3 });
     expect(prevue.tonnage).toBeGreaterThan(legere.tonnage);
+  });
+});
+
+describe('ce que la relecture a trouvé', () => {
+  const p = { ...l, reps: [6, 8] as [number, number] };
+  const plat = [12, 9, 6, 3].map((j) => s(j, 90, [7, 7, 7]));
+  it('bloqué : la séance propose la charge que le Coach conseille, une seule fois', () => {
+    const x = progresser(p, plat);
+    expect(x).toMatchObject({ charge: 80, sens: 'baisse' });
+    expect(debloquer(plat, p.slug, 90)).toContain('80 kg');
+    const apres = [...plat, s(1, 80, [7, 7, 7])];
+    expect(progresser(p, apres).charge).toBe(80);
+    expect(debloquer(apres, p.slug, 80)).toContain('Garde 80 kg');
+  });
+  it('une version légère ne devient pas le repère de la séance complète', () => {
+    const m = { id: 'x', nom: 'X', favorite: false, lignes: [l] };
+    const h = [s(6, 60, [7, 7, 7], undefined, l.slug, 'x'), { ...s(2, 55, [7, 7], undefined, l.slug, 'x'), version: 'legere' as const }];
+    expect(proposer(m, h, 'prevue', null, M).reference).toBe(1260);
   });
 });
 

@@ -4,7 +4,7 @@ import { reveillerLeSon } from '../app/son';
 import { cran } from '../data/coach';
 import { resumerChargement } from '../data/disques';
 import { decrireSerie, douteuse, enSecondes, formatCharge, formatDuree, formatNombre, nomRessenti, pasEffort, pluriel, produitTonnage, tonnageExercice, type Serie } from '../data/metriques';
-import { ajouterExercice, reglages } from '../data/magasin';
+import { ajouterExercice, enCours, reglages } from '../data/magasin';
 import { fiche, type SeanceEnCours } from '../data/modele';
 import { annoncer } from '../ui/Annonce';
 import { BandeH } from '../ui/BandeH';
@@ -188,7 +188,8 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
   /** `base` : la séance telle qu'on vient de la modifier, pour ne pas réécrire l'ancienne par-dessus. */
   const choisirExo = (i: number, base = seance) => {
     setIExo(i);
-    onChangement({ ...base, exo: i });
+    // Un repos en bandeau continue, mais il ne ramène plus à l'exercice d'avant.
+    onChangement({ ...base, exo: i, repos: base.repos && { ...base.repos, vers: i } });
     setReprise(null);
     setPave(null);
     setBrouillon(null);
@@ -196,10 +197,16 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
 
   const retirer = () => {
     const exercices = seance.exercices.filter((_, i) => i !== iExo);
-    const avant = seance;
     choisirExo(Math.max(0, Math.min(iExo, exercices.length - 1)), { ...seance, exercices, repos: undefined });
     setOptions(false);
-    if (f) annoncer(`${f.nomFr} retiré`, () => choisirExo(iExo, avant));
+    if (f) annoncer(`${f.nomFr} retiré`, () => {
+      // L'exercice revient dans la séance telle qu'elle est maintenant : rien de fait entre-temps ne se perd.
+      const s = enCours.value;
+      if (!s || s.debut !== seance.debut || !exo) return;
+      const exercices = [...s.exercices];
+      exercices.splice(Math.min(iExo, exercices.length), 0, exo);
+      choisirExo(Math.min(iExo, exercices.length - 1), { ...s, exercices });
+    });
   };
 
   const surChoix = (slug: string) => {

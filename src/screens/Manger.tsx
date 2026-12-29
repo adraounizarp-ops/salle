@@ -177,8 +177,8 @@ function Compteur({ nom, valeur, detail, alerte, onMoins, onPlus }: { nom: strin
 function DetailRepas({ r, onFermer }: { r: Repas; onFermer: () => void }) {
   const [grammes, setGrammes] = useState<string[]>(r.portions.map((p) => String(p.grammes)));
   const lus = grammes.map((g) => Number(g.replace(',', '.')));
-  const valide = lus.every((g) => Number.isFinite(g) && g > 0 && g <= 5000);
-  const apres = r.portions.map((p, i) => (valide && lus[i] !== p.grammes ? doser(p, lus[i]) : p));
+  const valide = lus.every((g, i) => r.portions[i].source === 'main' || (Number.isFinite(g) && g > 0 && g <= 5000));
+  const apres = r.portions.map((p, i) => (valide && p.source !== 'main' && lus[i] !== p.grammes ? doser(p, lus[i]) : p));
   const change = apres.some((p, i) => p !== r.portions[i]);
   const t = totaux(apres);
 

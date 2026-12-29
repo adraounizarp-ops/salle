@@ -149,17 +149,24 @@ export function ScannerAliment({ jour }: { jour: string }) {
   const [produit, setProduit] = useState<{ portion: Portion; parPortion: number | null } | null>(null);
   const [moment, setMoment] = useState(() => momentParDefaut(jour));
   const occupe = useRef(false);
+  /** Le dernier code envoyé : la caméra ne redemande pas ce qu'elle a déjà sous les yeux. */
+  const vu = useRef('');
 
   const chercherCode = async (c: string) => {
     if (occupe.current) return;
     occupe.current = true;
+    vu.current = c;
     setCode(c);
     setErreur('');
     setCherche(true);
-    try { setProduit(await lireProduit(c)); } catch (e) { setErreur((e as Error).message); }
+    try {
+      // La feuille du produit reste ouverte : la lecture reprend quand on la ferme.
+      setProduit(await lireProduit(c));
+    } catch (e) {
+      setErreur((e as Error).message);
+      setTimeout(() => { occupe.current = false; }, 2500);
+    }
     setCherche(false);
-    // On laisse le temps de lire avant de relire le même code.
-    setTimeout(() => { occupe.current = false; }, 2500);
   };
 
   useEffect(() => {
@@ -183,7 +190,7 @@ export function ScannerAliment({ jour }: { jour: string }) {
             const c = toile.getContext('2d', { willReadFrequently: true })!;
             c.drawImage(v, 0, v.videoHeight * 0.25, v.videoWidth, v.videoHeight * 0.5, 0, 0, toile.width, toile.height);
             const lu = await lire(c.getImageData(0, 0, toile.width, toile.height)).catch(() => null);
-            if (lu && codeValide(lu)) void chercherCode(lu);
+            if (lu && lu !== vu.current && codeValide(lu)) void chercherCode(lu);
           }
           t = window.setTimeout(boucle, 220);
         };
@@ -228,7 +235,7 @@ export function ScannerAliment({ jour }: { jour: string }) {
         </form>
         <p class="gris">Seul le numéro du code part sur internet, vers Open Food Facts. Ses fiches sont remplies par des bénévoles : compare avec l'étiquette.</p>
       </div>
-      {produit && <Doser portion={produit.portion} par={produit.parPortion} jour={jour} moment={moment} onMoment={setMoment} onFermer={() => setProduit(null)} onAjoute={() => { setProduit(null); retour(); }} />}
+      {produit && <Doser portion={produit.portion} par={produit.parPortion} jour={jour} moment={moment} onMoment={setMoment} onFermer={() => { setProduit(null); vu.current = ''; setTimeout(() => { occupe.current = false; }, 2500); }} onAjoute={() => { setProduit(null); retour(); }} />}
     </Ecran>
   );
 }

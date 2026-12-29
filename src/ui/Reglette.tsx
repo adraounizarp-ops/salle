@@ -23,7 +23,7 @@ export function Reglette({ nom, valeur, pas, min, max, unite, suffixeValeur, onC
   const [texte, setTexte] = useState<string | null>(null);
   const poser = () => {
     const n = Number((texte ?? '').replace(',', '.'));
-    if (texte !== null && texte.trim() !== '' && Number.isFinite(n)) onChange(borne(n));
+    if (texte !== null && texte.trim() !== '' && Number.isFinite(n)) onChange(borne(Number.isInteger(pas) && Number.isInteger(min) && !unite?.startsWith('kg') ? Math.round(n) : n));
     setTexte(null);
   };
   const borne = (v: number) => Math.min(max, Math.max(min, Math.round(v * 100) / 100));

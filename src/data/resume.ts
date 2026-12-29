@@ -1,5 +1,5 @@
 import { bilan, bloque, passages, sansProgres, type Contexte } from './coach';
-import { aujourdhui, dernierPoids, laForme, maDette, maintenant, mesBesoins, monCoucher, profilActif, serieDeForme } from './etat';
+import { aujourdhui, besoinsLe, dernierPoids, laForme, maDette, maintenant, mesBesoins, monCoucher, profilActif, serieDeForme } from './etat';
 import { habitudes, historique, journal, jours, modeles, repas } from './magasin';
 import { decrireSerie, formatCharge, formatNombre, pluriel } from './metriques';
 import { fiche } from './modele';
@@ -8,13 +8,16 @@ import { dateLongue, estSport, seriesSeance, tonnageSeance } from './selection';
 import { decaler, heures, horloge, moyenne } from './suivi';
 
 /** Une journée compte pour les moyennes de repas si elle a l'air complète. */
-export function repasRecents(nombre = 7): { jours: number; kcal: number; p: number } | null {
+export function repasRecents(nombre = 7): { jours: number; kcal: number; p: number; besoin?: number } | null {
   const v = Array.from({ length: nombre }, (_, i) => decaler(aujourdhui.value, -i - 1))
-    .map((id) => duJour(repas.value, id))
-    .filter((l) => l.length >= 2)
-    .map((l) => totaux(l.flatMap((r) => r.portions)))
+    .map((id) => ({ id, l: duJour(repas.value, id) }))
+    .filter(({ l }) => l.length >= 2)
+    .map(({ id, l }) => ({ id, ...totaux(l.flatMap((r) => r.portions)) }))
     .filter((t) => t.kcal >= 800);
-  return v.length ? { jours: v.length, kcal: Math.round(moyenne(v.map((t) => t.kcal))), p: Math.round(moyenne(v.map((t) => t.p))) } : null;
+  if (!v.length) return null;
+  // Chaque jour face à sa propre cible : elle bouge avec le poids, le sport et la montre.
+  const cibles = v.map((t) => besoinsLe(t.id)?.kcal).filter((k) => k !== undefined);
+  return { jours: v.length, kcal: Math.round(moyenne(v.map((t) => t.kcal))), p: Math.round(moyenne(v.map((t) => t.p))), ...(cibles.length === v.length ? { besoin: Math.round(moyenne(cibles)) } : {}) };
 }
 
 export const exercicesBloques = () => {
@@ -25,15 +28,14 @@ export const exercicesBloques = () => {
 };
 
 /** Sous 60 % du besoin, il manque plus sûrement des repas dans le carnet que dans l'assiette. */
-export const notesPartielles = (r: { kcal: number }) => mesBesoins.value !== null && r.kcal < mesBesoins.value.kcal * 0.6;
+export const notesPartielles = (r: { kcal: number; besoin?: number }) => r.besoin !== undefined && r.kcal < r.besoin * 0.6;
 
 /** Le bilan affiché, avec le sommeil et les repas : le même dans Coach et dans le résumé pour Claude. */
 export function monBilan() {
   const r = repasRecents();
-  const b = mesBesoins.value;
   const d = maDette.value;
   const contexte: Contexte = {
-    ...(r && b && r.jours >= 3 && !notesPartielles(r) ? { repas: { ecart: r.kcal - b.kcal, besoin: b.kcal, jours: r.jours } } : {}),
+    ...(r?.besoin && r.jours >= 3 && !notesPartielles(r) ? { repas: { ecart: r.kcal - r.besoin, besoin: r.besoin, jours: r.jours } } : {}),
     ...(d.nuits >= 3 ? { sommeil: { manque: d.minutes, nuits: d.nuits, coucher: horloge(monCoucher.value.coucher) } } : {}),
   };
   return bilan(historique.value, modeles.value, profilActif.value.joursParSemaine, maintenant.value, contexte);

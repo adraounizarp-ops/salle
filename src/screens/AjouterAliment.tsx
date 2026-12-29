@@ -5,7 +5,7 @@ import { aujourdhui, maintenant } from '../data/etat';
 import { repas } from '../data/magasin';
 import { MOMENTS, ajouter, momentDe, tableAliments } from '../data/manger';
 import { formatNombre } from '../data/metriques';
-import { chercher, codeValide, doser, lireProduit, pieces, portionCiqual, ressemble, type Aliment } from '../data/nutrition';
+import { chercher, codeValide, doser, lireProduit, pieces, portionCiqual, proteinesPossibles, ressemble, surLePot, type Aliment } from '../data/nutrition';
 import type { Portion } from '../data/suivi';
 import { annoncer } from '../ui/Annonce';
 import { Ecran } from '../ui/Ecran';
@@ -33,7 +33,7 @@ export function AjouterAliment({ jour }: { jour: string }) {
   // Sans recherche, les derniers aliments mangés : on mange souvent la même chose.
   const recents = useMemo(() => {
     const vus = new Map<string, Portion>();
-    for (const r of [...repas.value].reverse()) for (const p of r.portions) if (p.source !== 'main' && !vus.has(p.nom)) vus.set(p.nom, p);
+    for (const r of [...repas.value].reverse()) for (const p of r.portions) if (!vus.has(p.nom)) vus.set(p.nom, p);
     return [...vus.values()];
   }, [repas.value]);
   const enCours = repas.value.find((r) => r.jour === jour && r.nom === moment);
@@ -58,7 +58,7 @@ export function AjouterAliment({ jour }: { jour: string }) {
         {connus.map((p) => (
               <li key={p.nom}>
                 <button type="button" class="ligne" onClick={() => setChoix(p)}>
-                  <span class="ligne__texte"><span class="ligne__nom">{p.nom}</span><span class="ligne__detail">La dernière fois, {p.grammes} g</span></span>
+                  <span class="ligne__texte"><span class="ligne__nom">{p.nom}</span><span class="ligne__detail">La dernière fois, {p.source === 'main' ? 'noté à la main' : `${p.grammes} g`}</span></span>
                   <span class="ligne__valeur">{formatNombre(p.kcal)}<span class="gris">kcal</span></span>
                 </button>
               </li>
@@ -71,7 +71,8 @@ export function AjouterAliment({ jour }: { jour: string }) {
                 </button>
               </li>
             ))}
-        {cherche && table && trouves.length + connus.length === 0 && <li><p class="ligne texte">Rien pour « {texte.trim()} ». Essaie un mot plus simple, ou saisis-le à la main.</p></li>}
+        {cherche && surLePot(texte) && connus.length === 0 && <li><p class="ligne texte">Sa recette change selon la marque, la table n'en donne pas. Scanne ton pot une fois : l'appli te le reproposera.</p></li>}
+        {cherche && table && !surLePot(texte) && trouves.length + connus.length === 0 && <li><p class="ligne texte">Rien pour « {texte.trim()} ». Essaie un mot plus simple, ou saisis-le à la main.</p></li>}
         {cherche && !table && !panne && <li><p class="ligne texte">Chargement des aliments…</p></li>}
         <li><button type="button" class="ligne" onClick={() => remplacer(`/manger/scanner/${jour}`)}><Icone nom="code-barres" taille={20} /><span class="ligne__texte"><span class="ligne__nom">Scanner un code-barres</span></span></button></li>
         <li><button type="button" class="ligne" onClick={() => setChoix({ nom: texte.trim(), grammes: 0, kcal: 0, source: 'main' })}><Icone nom="crayon" taille={20} /><span class="ligne__texte"><span class="ligne__nom">Saisir les calories à la main</span></span></button></li>
@@ -88,14 +89,16 @@ const nombre = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(',', '.'
 function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { portion: Portion; jour: string; moment: string; par?: number | null; onMoment: (m: string) => void; onFermer: () => void; onAjoute: () => void }) {
   const main = portion.source === 'main';
   const [nom, setNom] = useState(portion.nom);
-  const [kcal, setKcal] = useState('');
-  const [prot, setProt] = useState('');
+  // Un plat déjà noté à la main revient avec ses chiffres.
+  const [kcal, setKcal] = useState(main && portion.kcal ? String(portion.kcal) : '');
+  const [prot, setProt] = useState(main && portion.p !== undefined ? String(portion.p).replace('.', ',') : '');
   // Beurre, huile, pâte à tartiner, noix : on en mange 10 ou 20 g, pas 250.
   const dense = !main && portion.grammes > 0 && portion.kcal / portion.grammes > 4.5;
   const [g, setG] = useState(String(par ?? (dense ? 20 : portion.grammes)));
   const n = nombre(g), k = nombre(kcal), pr = nombre(prot);
+  const tropDeProteines = main && k > 0 && pr > 0 && !proteinesPossibles(k, pr);
   const p: Portion | null = main
-    ? nom.trim() && k > 0 && k <= 5000 && (prot.trim() === '' || (pr >= 0 && pr <= 400)) ? { nom: nom.trim(), grammes: 0, kcal: Math.round(k), ...(prot.trim() ? { p: pr } : {}), source: 'main' } : null
+    ? nom.trim() && k > 0 && k <= 5000 && (prot.trim() === '' || (pr >= 0 && !tropDeProteines)) ? { nom: nom.trim(), grammes: 0, kcal: Math.round(k), ...(prot.trim() ? { p: pr } : {}), source: 'main' } : null
     : n > 0 && n <= 5000 ? doser(portion, n) : null;
   const touche = main ? kcal !== '' || prot !== '' : true;
   const alaPiece = main ? [] : pieces(portion.nom);
@@ -135,7 +138,7 @@ function Doser({ portion, jour, moment, par, onMoment, onFermer, onAjoute }: { p
             )}
           </>
         )}
-        {!p && touche && <p class="erreur" role="alert">{main ? 'Un nom, et entre 1 et 5 000 kcal.' : 'Entre 1 et 5 000 grammes.'}</p>}
+        {!p && touche && <p class="erreur" role="alert">{tropDeProteines ? `${formatNombre(Math.round(pr))} g de protéines font déjà ${formatNombre(Math.round(pr * 4))} kcal : un des deux chiffres est faux.` : main ? 'Un nom, et entre 1 et 5 000 kcal.' : 'Entre 1 et 5 000 grammes.'}</p>}
         <div class="champ">
           <span class="champ__nom">Pour quel repas ?</span>
           <div class="doses">

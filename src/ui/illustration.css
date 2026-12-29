@@ -35,3 +35,16 @@
   border-radius: var(--r-s);
   background: var(--carte-haute);
 }
+
+/* --- Le mouvement en grand ------------------------------------------------- */
+
+.dessin {
+  flex: none;
+  border-radius: var(--r-s);
+}
+
+.mouvement {
+  display: grid;
+  place-items: center;
+  padding: 4px 0 12px;
+}

@@ -361,7 +361,3 @@ input::-webkit-date-and-time-value {
   min-height: 1.4em;
   text-align: left;
 }
-
-input[type='search']::-webkit-search-cancel-button {
-  -webkit-appearance: none;
-}

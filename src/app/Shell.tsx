@@ -21,6 +21,7 @@ import { Depart, Profil } from '../screens/Profil';
 import { Sommeil } from '../screens/Sommeil';
 import { Stress } from '../screens/Stress';
 import { Annonce } from '../ui/Annonce';
+import { Mouvement } from '../ui/Mouvement';
 import { Confirmation } from '../ui/Confirmation';
 import { Execution } from '../screens/Execution';
 import { Historique } from '../screens/Historique';
@@ -321,6 +322,7 @@ export function Shell() {
       <div class="shell__ecran">{ecran()}</div>
 
       {!sansOnglets && <Onglets actif={vientDeFinir.value && route === `/historique/${vientDeFinir.value}` ? '/seance' : ongletDe(route)} onOnglet={allerOnglet} />}
+      <Mouvement />
       <Annonce />
       {aRemplacer && (
         <Confirmation

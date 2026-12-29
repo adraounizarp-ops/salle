@@ -89,7 +89,7 @@
 
 .recherche {
   position: sticky;
-  top: calc((var(--haut-sur) + 14px) * -1);
+  top: -14px;
   z-index: 2;
   margin-inline: calc(var(--gouttiere) * -1);
   padding: 4px var(--gouttiere) 10px;

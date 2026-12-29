@@ -14,6 +14,7 @@ import { Confirmation } from '../ui/Confirmation';
 import { Feuille } from '../ui/Feuille';
 import { Icone } from '../ui/Icone';
 import { Illustration } from '../ui/Illustration';
+import { Dessin } from '../ui/Mouvement';
 import { Pave } from '../ui/Pave';
 import { Repos } from '../ui/Repos';
 import './execution.css';
@@ -307,7 +308,7 @@ export function Execution({ seance, connus, onChangement, onQuitter, onAbandonne
         ) : (
           <>
             <div class="encours">
-              <Illustration slug={f.slug} nom={f.nomFr} anime taille={72} />
+              <Dessin slug={f.slug} anime taille={84} />
               <div class="encours__nommage">
                 <h2 class="encours__nom">{f.nomFr}</h2>
                 {seance.raisons?.[exo.slug] && <p class="encours__raison">{seance.raisons[exo.slug]}</p>}

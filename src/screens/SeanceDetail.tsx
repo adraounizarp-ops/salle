@@ -7,7 +7,7 @@ import { Courbe } from '../charts/Courbe';
 import { Confirmation } from '../ui/Confirmation';
 import { Ecran, Section } from '../ui/Ecran';
 import { Icone } from '../ui/Icone';
-import { Illustration } from '../ui/Illustration';
+import { Dessin } from '../ui/Mouvement';
 import './seance-detail.css';
 
 interface Props {
@@ -102,7 +102,7 @@ export function SeanceDetail({
             return (
               <li key={l.slug} class="exo">
                 <span class="exo__rang donnee">{i + 1}</span>
-                <Illustration slug={f.slug} nom={f.nomFr} taille={40} />
+                <Dessin slug={f.slug} taille={52} />
                 <span class="exo__nommage">
                   <span class="exo__nom">{f.nomFr}</span>
                   <span class="exo__sous">

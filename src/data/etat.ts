@@ -70,12 +70,19 @@ export const vientDeFinir = signal<string | null>(null);
 
 export const dernierPoids = computed(() => [...mesures.value].reverse().find((m) => m.poids !== undefined)?.poids);
 
-/** Dépense vue par la montre, sur les jours finis des deux dernières semaines. */
-const depenseMesuree = computed(() => {
-  const debut = decaler(aujourdhui.value, -14);
-  const v = jours.value.filter((j) => j.id >= debut && j.id < aujourdhui.value && (j.basal ?? 0) > 1000 && j.actif !== undefined).map((j) => j.basal! + j.actif!);
+/** Dépense vue par la montre, sur les jours finis des deux semaines d'avant. */
+const depenseAvant = (id: string) => {
+  const debut = decaler(id, -14);
+  const v = jours.value.filter((j) => j.id >= debut && j.id < id && (j.basal ?? 0) > 1000 && j.actif !== undefined).map((j) => j.basal! + j.actif!);
   return v.length ? { kcal: moyenne(v), jours: v.length } : undefined;
-});
+};
+const depenseMesuree = computed(() => depenseAvant(aujourdhui.value));
+
+/** Le poids connu ce jour-là, ou le premier noté ensuite. */
+const poidsLe = (id: string) => {
+  const peses = mesures.value.filter((m) => m.poids !== undefined);
+  return ([...peses].reverse().find((m) => cleJour(m.date) <= id) ?? peses[0])?.poids;
+};
 
 export const mesBesoins = computed(() => besoins(profilActif.value, dernierPoids.value, new Date(maintenant.value).getFullYear(), depenseMesuree.value));
 /** Les premiers jours où la cible vient de la montre et plus de la formule : elle a bougé, on le dit. */
@@ -84,8 +91,9 @@ export const cibleDeMontre = computed(() => sportDejaCompte.value && (depenseMes
 export const sportDejaCompte = computed(() => !!mesBesoins.value && !mesBesoins.value.origine.startsWith('Repos'));
 /** Le besoin d'un jour précis : un sport noté ce jour-là s'y ajoute. La montre, elle, l'a déjà compté dans sa moyenne. */
 export function besoinsLe(id: string) {
-  const b = mesBesoins.value;
-  const kg = dernierPoids.value;
+  // Un jour passé garde la cible qu'il avait : ni le poids ni la montre d'aujourd'hui ne la réécrivent.
+  const kg = poidsLe(id);
+  const b = id === aujourdhui.value ? mesBesoins.value : besoins(profilActif.value, kg, Number(id.slice(0, 4)), depenseAvant(id));
   if (!b || !kg || !b.origine.startsWith('Repos')) return b && { ...b, sport: undefined };
   const faits = historique.value.filter((s) => cleJour(s.date) === id && estSport(s)).flatMap((s) => s.exercices);
   const plus = faits.reduce((t, e) => t + kcalDuSport(e.slug, e.series.reduce((n, x) => n + (x.faite ? x.reps : 0), 0), kg), 0);

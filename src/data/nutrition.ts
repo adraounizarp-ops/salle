@@ -175,6 +175,12 @@ export function chercher(aliments: readonly Aliment[], demande: string, combien 
   return trouves.sort((a, b) => b.note - a.note).slice(0, combien).map((t) => t.ligne);
 }
 
+/** Pas dans Ciqual, et pour cause : la recette change d'une marque à l'autre. Le pot, lui, le dit. */
+export const surLePot = (demande: string): boolean => /\b(whey|caseine|isolat|gainer|shaker|creatine|proteine en poudre|poudre de proteine|barre proteinee?)/.test(simple(demande));
+
+/** 4 kcal par gramme de protéines : au-delà des calories du plat, un des deux chiffres est faux. L'étiquette arrondit, on laisse 10 %. */
+export const proteinesPossibles = (kcal: number, p: number): boolean => p * 4 <= kcal * 1.1 + 4;
+
 export function portionCiqual(a: LigneAliment, grammes: number): Portion {
   const k = grammes / 100;
   const x = (v: number | null) => (v === null ? undefined : Math.round(v * k * 10) / 10);

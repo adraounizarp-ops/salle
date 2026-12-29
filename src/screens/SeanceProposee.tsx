@@ -11,6 +11,7 @@ import { Ecran, Section } from '../ui/Ecran';
 import { FeuilleSport } from '../ui/FeuilleSport';
 import { Icone } from '../ui/Icone';
 import { Illustration } from '../ui/Illustration';
+import { Dessin } from '../ui/Mouvement';
 import { Segmente } from '../ui/Segmente';
 import '../ui/blocs.css';
 import './seance-proposee.css';
@@ -116,7 +117,7 @@ export function SeanceProposee({ onDemarrer, onReprendre, onLibre, onApresCoup, 
             return (
               <li key={l.slug}>
                 <div class="ligne">
-                  <Illustration slug={l.slug} nom={f.nomFr} taille={44} />
+                  <Dessin slug={l.slug} taille={52} />
                   <span class="ligne__texte">
                     <span class="ligne__nom">{f.nomFr}</span>
                     <span class="ligne__detail">{l.sens === 'neuf' ? f.muscle : l.raison}</span>

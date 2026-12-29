@@ -5,6 +5,8 @@
   grid-template-rows: 1fr;
   height: 100%;
   min-height: 0;
+  /* L'heure et l'encoche de l'iPhone : hors du défilement, sinon le texte passe dessous. */
+  padding-top: var(--haut-sur);
 }
 
 .ecran[data-pied='true'] {
@@ -15,7 +17,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
-  padding: calc(var(--haut-sur) + 14px) var(--gouttiere) 28px;
+  padding: 14px var(--gouttiere) 28px;
 }
 
 /* Sans pied colle, le contenu doit s'arreter au-dessus de la barre d'onglets. */
